@@ -1,0 +1,27 @@
+{
+  "name": "optica-2020",
+  "private": true,
+  "version": "0.1.0",
+  "description": "\u00c3\u201cptica 2020: cat\u00c3\u00a1logo p\u00c3\u00bablico y base del sistema administrativo",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev:db": "node scripts/dev-postgres.mjs",
+    "db:migrate": "npm run migrate -w server",
+    "admin:reset": "npm run admin:reset -w server --",
+    "db:reset": "npm run reset -w server",
+    "db:seed": "npm run seed -w server",
+    "db:fotos": "npm run fotos -w server",
+    "db:setup": "npm run migrate -w server && npm run seed -w server && npm run fotos -w server",
+    "build": "npm run build -w client",
+    "start": "npm run start -w server",
+    "db:demo": "npm run demo -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.5",
+    "embedded-postgres": "^19.0.0-beta.20"
+  }
+}

@@ -1,0 +1,560 @@
+[
+ {
+  "codigo": "AR-001",
+  "modelo": "GAFAS DE SOL",
+  "categoria": "aros",
+  "entrada": 17,
+  "salida": 2,
+  "costo": 250.0,
+  "saldo": 15
+ },
+ {
+  "codigo": "AR-002",
+  "modelo": "PASTA LIQUIDACION",
+  "categoria": "aros",
+  "entrada": 14,
+  "salida": 1,
+  "costo": 200.0,
+  "saldo": 5
+ },
+ {
+  "codigo": "AR-003",
+  "modelo": "ECO.MOMENT",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 4
+ },
+ {
+  "codigo": "AR-004",
+  "modelo": "PASTA FLEX LIQUIDACION",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 2,
+  "costo": 200.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-005",
+  "modelo": "JIGAL JI",
+  "categoria": "aros",
+  "entrada": 16,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 16
+ },
+ {
+  "codigo": "AR-006",
+  "modelo": "GAFAS RETM 2787",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-007",
+  "modelo": "JIGAL JGP",
+  "categoria": "aros",
+  "entrada": 22,
+  "salida": 1,
+  "costo": 700.0,
+  "saldo": 21
+ },
+ {
+  "codigo": "AR-008",
+  "modelo": "JIGAL JIP",
+  "categoria": "aros",
+  "entrada": 6,
+  "salida": 1,
+  "costo": 700.0,
+  "saldo": 5
+ },
+ {
+  "codigo": "AR-009",
+  "modelo": "HI UTEECH",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 4
+ },
+ {
+  "codigo": "AR-010",
+  "modelo": "GAFAS RPVI1177",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-011",
+  "modelo": "METAL ACETATO",
+  "categoria": "aros",
+  "entrada": 35,
+  "salida": 0,
+  "costo": 1100.0,
+  "saldo": 35
+ },
+ {
+  "codigo": "AR-012",
+  "modelo": "GAFAS CM093",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-013",
+  "modelo": "TR-90",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 1,
+  "costo": 550.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-014",
+  "modelo": "METAL COREANO",
+  "categoria": "aros",
+  "entrada": 6,
+  "salida": 0,
+  "costo": 550.0,
+  "saldo": 6
+ },
+ {
+  "codigo": "AR-015",
+  "modelo": "TITANIUM 3P.",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 1,
+  "costo": 2200.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-016",
+  "modelo": "ANNETA METAL ECO",
+  "categoria": "aros",
+  "entrada": 3,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-017",
+  "modelo": "TR-90 0,2",
+  "categoria": "aros",
+  "entrada": 5,
+  "salida": 0,
+  "costo": 550.0,
+  "saldo": 5
+ },
+ {
+  "codigo": "AR-018",
+  "modelo": "ELIXIS METAL ECO",
+  "categoria": "aros",
+  "entrada": 3,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-019",
+  "modelo": "PASTA ECO.",
+  "categoria": "aros",
+  "entrada": 30,
+  "salida": 3,
+  "costo": 250.0,
+  "saldo": 27
+ },
+ {
+  "codigo": "AR-020",
+  "modelo": "MILO AND ME TR-90",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 550.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-021",
+  "modelo": "TR-90 NIÑO",
+  "categoria": "aros",
+  "entrada": 3,
+  "salida": 0,
+  "costo": 650.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-022",
+  "modelo": "JIGAL FASHIO",
+  "categoria": "aros",
+  "entrada": 6,
+  "salida": 2,
+  "costo": 1100.0,
+  "saldo": 4
+ },
+ {
+  "codigo": "AR-023",
+  "modelo": "ACETATO NIÑO",
+  "categoria": "aros",
+  "entrada": 7,
+  "salida": 0,
+  "costo": 1100.0,
+  "saldo": 7
+ },
+ {
+  "codigo": "SP-001",
+  "modelo": "SPRAY LIM.",
+  "categoria": "spray-de-limpieza",
+  "entrada": 21,
+  "salida": 0,
+  "costo": 60.0,
+  "saldo": 21
+ },
+ {
+  "codigo": "LA-001",
+  "modelo": "LANILLAS",
+  "categoria": "lanillas",
+  "entrada": 84,
+  "salida": 18,
+  "costo": 15.0,
+  "saldo": 66
+ },
+ {
+  "codigo": "ES-001",
+  "modelo": "ESTUCHES",
+  "categoria": "estuches",
+  "entrada": 18,
+  "salida": 17,
+  "costo": 73.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "ES-002",
+  "modelo": "FUNDAS",
+  "categoria": "estuches",
+  "entrada": 0,
+  "salida": 0,
+  "costo": 37.0,
+  "saldo": 0
+ },
+ {
+  "codigo": "AR-024",
+  "modelo": "TR-90 PREMIUN",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 850.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-025",
+  "modelo": "PASTA ECO, PROMO",
+  "categoria": "aros",
+  "entrada": 59,
+  "salida": 0,
+  "costo": 200.0,
+  "saldo": 59
+ },
+ {
+  "codigo": "AR-026",
+  "modelo": "METAL BULL",
+  "categoria": "aros",
+  "entrada": 3,
+  "salida": 0,
+  "costo": 1100.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-027",
+  "modelo": "ECO. JGM",
+  "categoria": "aros",
+  "entrada": 6,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 6
+ },
+ {
+  "codigo": "AR-028",
+  "modelo": "ECO.JELE. MOVIL",
+  "categoria": "aros",
+  "entrada": 14,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 14
+ },
+ {
+  "codigo": "AR-029",
+  "modelo": "ECO. UNITY",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-030",
+  "modelo": "ECO.METAL VAR.",
+  "categoria": "aros",
+  "entrada": 11,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 11
+ },
+ {
+  "codigo": "AR-031",
+  "modelo": "ECO. LOOK",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-032",
+  "modelo": "FASHION PROMO",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 0,
+  "costo": 850.0,
+  "saldo": 4
+ },
+ {
+  "codigo": "AR-033",
+  "modelo": "TITANIUM",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 1850.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "ES-003",
+  "modelo": "STUCHE JIGAL",
+  "categoria": "estuches",
+  "entrada": 7,
+  "salida": 7,
+  "costo": 73.0,
+  "saldo": 0
+ },
+ {
+  "codigo": "AR-034",
+  "modelo": "FASHION NEW ARRIVE",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 0,
+  "costo": 850.0,
+  "saldo": 4
+ },
+ {
+  "codigo": "AR-035",
+  "modelo": "JIGAL ACETATO PROMO",
+  "categoria": "aros",
+  "entrada": 6,
+  "salida": 0,
+  "costo": 900.0,
+  "saldo": 6
+ },
+ {
+  "codigo": "AR-036",
+  "modelo": "J Y L",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-037",
+  "modelo": "CLIP ON",
+  "categoria": "aros",
+  "entrada": 5,
+  "salida": 0,
+  "costo": 1440.0,
+  "saldo": 5
+ },
+ {
+  "codigo": "AR-038",
+  "modelo": "FASHION METAL",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 750.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "LA-002",
+  "modelo": "LANILLAS ECO",
+  "categoria": "lanillas",
+  "entrada": 19,
+  "salida": 0,
+  "costo": 10.0,
+  "saldo": 19
+ },
+ {
+  "codigo": "AR-039",
+  "modelo": "GRAVEN",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 200.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-040",
+  "modelo": "ZAPHIRO",
+  "categoria": "aros",
+  "entrada": 3,
+  "salida": 0,
+  "costo": 250.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-041",
+  "modelo": "JIGAL METAL",
+  "categoria": "aros",
+  "entrada": 11,
+  "salida": 1,
+  "costo": 350.0,
+  "saldo": 10
+ },
+ {
+  "codigo": "AR-042",
+  "modelo": "METAL ACETATO PROMO",
+  "categoria": "aros",
+  "entrada": 12,
+  "salida": 4,
+  "costo": 700.0,
+  "saldo": 8
+ },
+ {
+  "codigo": "AR-043",
+  "modelo": "PASTA COREANO",
+  "categoria": "aros",
+  "entrada": 28,
+  "salida": 6,
+  "costo": 550.0,
+  "saldo": 22
+ },
+ {
+  "codigo": "AR-044",
+  "modelo": "METAL LOUSIANE",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 350.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-045",
+  "modelo": "ACETATO PROMO",
+  "categoria": "aros",
+  "entrada": 17,
+  "salida": 0,
+  "costo": 700.0,
+  "saldo": 17
+ },
+ {
+  "codigo": "AR-046",
+  "modelo": "NEW LOOK",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 1100.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-047",
+  "modelo": "JIGAL ACETATO",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 0,
+  "costo": 700.0,
+  "saldo": 4
+ },
+ {
+  "codigo": "AR-048",
+  "modelo": "GAFA DEPORTIVA",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 1100.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-049",
+  "modelo": "PASTA FASHION",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 550.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "AR-050",
+  "modelo": "PASTA S/F",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 1,
+  "costo": 550.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-051",
+  "modelo": "ACETATO NEW ARRIVE",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 850.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-052",
+  "modelo": "ZOE FLEX",
+  "categoria": "aros",
+  "entrada": 1,
+  "salida": 0,
+  "costo": 550.0,
+  "saldo": 1
+ },
+ {
+  "codigo": "ES-004",
+  "modelo": "ESTUCHE BRILLANTE",
+  "categoria": "estuches",
+  "entrada": 9,
+  "salida": 4,
+  "costo": 110.0,
+  "saldo": 5
+ },
+ {
+  "codigo": "AR-053",
+  "modelo": "GENY S / FLEX",
+  "categoria": "aros",
+  "entrada": 2,
+  "salida": 0,
+  "costo": 430.0,
+  "saldo": 2
+ },
+ {
+  "codigo": "AR-054",
+  "modelo": "3 PIEZAS JIGAL",
+  "categoria": "aros",
+  "entrada": 4,
+  "salida": 1,
+  "costo": 1100.0,
+  "saldo": 3
+ },
+ {
+  "codigo": "AR-055",
+  "modelo": "ACETATO",
+  "categoria": "aros",
+  "entrada": 24,
+  "salida": 1,
+  "costo": 700.0,
+  "saldo": 23
+ }
+]

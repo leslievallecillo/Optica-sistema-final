@@ -1,0 +1,15 @@
+# PostgreSQL local para Óptica 2020:  docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: optica
+      POSTGRES_PASSWORD: optica2020
+      POSTGRES_DB: optica2020
+    ports:
+      - "5433:5432"
+    volumes:
+      - optica_pgdata:/var/lib/postgresql/data
+volumes:
+  optica_pgdata:

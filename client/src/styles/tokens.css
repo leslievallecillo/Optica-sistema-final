@@ -1,0 +1,42 @@
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.25rem; --text-2xl: 1.5rem; --text-3xl: 1.875rem;
+  --text-display: clamp(2.25rem, 3vw + 1rem, 3.5rem); --text-display-s: clamp(2rem, 2.4vw + 1rem, 3rem);
+  --text-section: clamp(1.5rem, 0.8vw + 1.2rem, 1.875rem); --text-title: 1.0625rem; --text-lead: 1.125rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 140ms; --dur-short: 240ms; --dur-long: 420ms;
+  --container: 1200px; --gutter: 32px; --gap-columns: 32px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500;
+
+  --color-accent: oklch(34% 0.09 255); --color-accent-strong: oklch(26% 0.09 255); --color-accent-ink: oklch(99% 0.004 258);
+  --font-display-fallback: sans-serif;
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif; --font-body: "Jost", "Hanken Grotesk", system-ui, sans-serif; --color-wa: oklch(68% 0.19 150); --color-wa-ink: oklch(99% 0.004 150);
+  --radius-card: 0px; --radius-ctl: 10px; --radius-pill: 999px; --rule-hair: 1px;
+  --tracking-display: 0; --display-weight: 400;
+}
+
+/* Modo claro (predeterminado) */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --color-paper: oklch(99.6% 0.003 255); --color-paper-2: oklch(96.2% 0.002 255); --color-paper-3: oklch(92.6% 0.003 255); --color-card: oklch(99.6% 0.003 255);
+  --color-ink: oklch(16% 0.004 255); --color-ink-2: oklch(32% 0.005 255); --color-muted: oklch(46% 0.006 255);
+  --color-rule: oklch(87% 0.004 255); --color-rule-2: oklch(92% 0.003 255);
+  --color-accent-text: oklch(36% 0.1 255); --color-focus: oklch(50% 0.15 255);
+  --color-hero-bg: oklch(95.5% 0.022 248); --blob-a: oklch(80% 0.1 250 / 0.55); --blob-b: oklch(86% 0.07 262 / 0.5); --glass: oklch(100% 0 0 / 0.62); --glass-line: oklch(100% 0 0 / 0.8); --color-band: oklch(25% 0.075 258); --color-band-2: oklch(31% 0.08 258); --color-band-ink: oklch(98% 0.008 258); --color-band-soft: oklch(84% 0.03 258); --hero-shade: oklch(21% 0.07 258 / 0.58); --shadow-lift: 0 18px 40px -24px oklch(25% 0.07 258 / 0.45); --color-veil: oklch(14% 0.01 255 / 0.5); --color-error: oklch(48% 0.17 25); --color-success: oklch(42% 0.12 150);
+  --banner-from: oklch(24% 0.03 255); --banner-to: oklch(20% 0.02 255); --banner-ink: oklch(99% 0.004 258); --banner-soft: oklch(88% 0.04 258);
+  --color-nav: oklch(99.6% 0.003 255); --glow: oklch(55% 0.19 258 / 0.12); --glow-strong: oklch(55% 0.19 258 / 0.2);
+  --shadow-card: none;
+}
+/* Modo oscuro */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: oklch(19% 0.022 258); --color-paper-2: oklch(23% 0.024 258); --color-paper-3: oklch(27% 0.026 258); --color-card: oklch(23% 0.024 258);
+  --color-ink: oklch(96% 0.008 255); --color-ink-2: oklch(85% 0.01 255); --color-muted: oklch(68% 0.012 255);
+  --color-rule: oklch(35% 0.026 258); --color-rule-2: oklch(29% 0.024 258);
+  --color-accent: oklch(66% 0.17 258); --color-accent-strong: oklch(72% 0.16 258); --color-accent-ink: oklch(14% 0.02 258);
+  --color-accent-text: oklch(78% 0.13 255); --color-focus: oklch(80% 0.12 255);
+  --color-error: oklch(72% 0.17 25); --color-success: oklch(76% 0.14 150);
+  --color-hero-bg: oklch(19% 0.03 258); --blob-a: oklch(45% 0.13 258 / 0.5); --blob-b: oklch(38% 0.1 262 / 0.45); --glass: oklch(26% 0.03 258 / 0.62); --glass-line: oklch(100% 0 0 / 0.12); --color-band: oklch(16% 0.04 258); --color-band-2: oklch(22% 0.045 258); --shadow-lift: 0 18px 40px -24px oklch(0% 0.01 255 / 0.8); --color-nav: oklch(21% 0.024 258); --glow: oklch(66% 0.17 258 / 0.16); --glow-strong: oklch(66% 0.17 258 / 0.24);
+  --shadow-card: 0 18px 40px -22px oklch(0% 0.01 255 / 0.8);
+}
