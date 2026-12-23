@@ -134,10 +134,6 @@ Todo dato de texto o número se revisa en el navegador (máscaras al escribir) y
 - **Texto:** sin símbolos raros y con un solo espacio entre palabras. Las observaciones del expediente solo admiten letras.
 - Al guardar un cliente (persona) se crea su expediente automáticamente.
 
-## Carrito del catálogo
-
-El carrito se guarda en el navegador (localStorage) y arma el mensaje del pedido para el WhatsApp configurado en Configuración > Datos de la empresa.
-
 ## Exportar reportes a Excel
 
 En Reportes, el botón "Descargar Excel" genera un archivo .xlsx real (no CSV): encabezado de la empresa, filtros aplicados, tarjetas de totales, tabla con filtros y filas alternadas, importes con formato `C$` (como número, para poder sumarlos), fechas con formato de fecha, primera fila fija y A4 horizontal al imprimir. Lo arma el servidor (`POST /api/admin/reportes/excel`, librería `exceljs`).
@@ -145,3 +141,10 @@ En Reportes, el botón "Descargar Excel" genera un archivo .xlsx real (no CSV): 
 ## Redes, mapa e imágenes de la portada
 
 En Configuración > Datos de la empresa se cargan Facebook, Instagram y TikTok (solo se aceptan enlaces de esos dominios por https) y, opcionalmente, el enlace de «Insertar un mapa» de Google Maps. Sin ese enlace, el mapa de «Visítanos» se arma con la dirección. También se cambian ahí la foto de la portada y la de «Nosotros»: se pega el enlace de una imagen alojada en image2url.com (así no ocupa espacio en el servidor) o se sube el archivo. El sitio público solo muestra las redes que estén cargadas.
+
+## Sesiones y usuario de prueba
+
+- Cada usuario puede tener **una sola sesión abierta**: si entra desde otro dispositivo o navegador, la sesión anterior se cierra y ahí aparece el aviso "se inició sesión con tu usuario en otro dispositivo".
+- La sesión se cierra sola tras **30 minutos sin usar el sistema**, a las **8 horas** como máximo y al **cerrar el navegador** (la cookie no queda guardada).
+- En desarrollo se crea el usuario de prueba `prueba@optica2020.demo` (administrador) con la contraseña de los datos de demostración. No se crea en producción.
+

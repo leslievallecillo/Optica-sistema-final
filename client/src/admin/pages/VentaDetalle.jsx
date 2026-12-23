@@ -106,7 +106,7 @@ export default function VentaDetalle() {
             </>}
             {modal === "reactivar" && <p>La venta vuelve a estar activa: se descuentan otra vez los productos del inventario y se reactivan las órdenes de lentes. Si el dinero se había devuelto, tendrá que registrar de nuevo los pagos.</p>}
             {msg && <p className="field__error" role="alert">{msg}</p>}
-            <div className="form-a__foot"><Button type="submit" busy={busy}>Confirmar</Button><Button variant="ghost" onClick={() => setModal(null)}>Cancelar</Button></div>
+            <div className="form-a__foot"><Button type="submit" busy={busy} variant={modal === "anular" ? "danger" : modal === "pago" ? "success" : "primary"}>{modal === "anular" ? "Anular venta" : modal === "pago" ? "Registrar pago" : "Reactivar venta"}</Button><Button variant="ghost" onClick={() => setModal(null)}>Cancelar</Button></div>
           </form>
         </Modal>)}
     </>

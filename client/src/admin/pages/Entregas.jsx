@@ -83,8 +83,8 @@ export default function Entregas({ vista = "entregas" }) {
             <tbody>{ord.data.map((o) => (
               <tr key={o.id}><td>{o.cliente}{o.telefono && <small className="sub">{o.telefono}</small>}</td><td>{o.descripcion}<small className="sub">{o.expediente}, para {o.beneficiario}</small></td>
                 <td><Link to={`/admin/ventas/${o.ventaId}`}>{o.venta}</Link></td><td className="num">{o.saldo > 0 ? money(o.saldo) : "Pagado"}</td><td><EstadoBadge estado={o.estado} /></td>
-                <td className="acts">{SIGUIENTE[o.estado] && <Button variant="ghost" onClick={() => avanzar(o)}>{SIGUIENTE[o.estado][1]}</Button>}
-                  {SIGUIENTE[o.estado] && <Button variant="ghost" onClick={() => cancelar(o)}>Cancelar</Button>}</td></tr>))}</tbody></table></div>))}
+                <td className="acts">{SIGUIENTE[o.estado] && <Button variant="success-soft" onClick={() => avanzar(o)}>{SIGUIENTE[o.estado][1]}</Button>}
+                  {SIGUIENTE[o.estado] && <Button variant="danger-soft" onClick={() => cancelar(o)}>Cancelar orden</Button>}</td></tr>))}</tbody></table></div>))}
       </> : <>
         {gar.error && <ErrorBox error={gar.error} onRetry={gar.reload} />}
         {gar.loading && <Skeleton />}

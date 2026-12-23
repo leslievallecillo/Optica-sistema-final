@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useApi, useTitle } from "../lib/hooks.js";
+import PageHead from "../components/PageHead.jsx";
 import ProductCard from "../components/ProductCard.jsx";
-import { Loading, ErrorNote } from "../components/State.jsx";
+import GridSkeleton from "../components/Skeleton.jsx";
+import { ErrorNote } from "../components/State.jsx";
 import { GENDERS } from "../lib/format.js";
 
 const SORTS = [
@@ -56,67 +58,93 @@ export default function Catalog() {
   const nActivos = [filters.shape, filters.material, filters.gender, filters.max].filter(Boolean).length;
   const limpiar = () => setParams(filters.sort !== "relevancia" ? { sort: filters.sort } : {}, { replace: true });
 
+  const etiquetas = [
+    ["q", filters.q && `“${filters.q}”`],
+    ["shape", filters.shape && `Forma ${filters.shape}`],
+    ["gender", GENDERS[filters.gender]],
+    ["material", filters.material],
+    ["max", filters.max && `Hasta C$ ${filters.max}`],
+  ].filter(([, t]) => t);
+
   const [panel, setPanel] = useState(false);
+  useEffect(() => {
+    if (!panel) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setPanel(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [panel]);
   const nFiltros = nActivos + (filters.q ? 1 : 0);
 
   return (
-    <section className="page catalog-page">
+    <section className="page page--head catalog-page">
+      <PageHead titulo="Catálogo">Monturas y lentes para elegir con calma. Pregunta por cualquiera en la óptica o por WhatsApp.</PageHead>
       <div className="container">
-        <h1 className="visually-hidden">Catálogo</h1>
-        <nav className="chips" aria-label="Categorías">
+        <nav className="cats" aria-label="Categorías">
           <button type="button" aria-pressed={!filters.category} onClick={() => update({ category: "" })}>Todo</button>
           {categories.data?.map((c) => (
-            <button key={c.slug} type="button" aria-pressed={filters.category === c.slug} onClick={() => update({ category: c.slug })}>{c.name}<span className="num">{c.count}</span></button>
+            <button key={c.slug} type="button" aria-pressed={filters.category === c.slug} onClick={() => update({ category: c.slug })}>{c.name} <span className="num">{c.count}</span></button>
           ))}
         </nav>
 
-        <div className="toolbar">
-          <button type="button" className="toolbar__filters" aria-expanded={panel} aria-controls="filtros" onClick={() => setPanel((v) => !v)}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" /></svg>
-            Filtros{nFiltros > 0 ? ` (${nFiltros})` : ""}
-          </button>
-          <div className="toolbar__sort">
-            <label htmlFor="sort">Ordenar por:</label>
-            <select id="sort" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-            <p className="results num" role="status" aria-live="polite">{products.meta ? `${products.meta.total} ${products.meta.total === 1 ? "producto" : "productos"}` : "\u00a0"}</p>
+        <div className="catalog">
+          <div className="catalog__side">
+            <button type="button" className="btn btn--ghost catalog__toggle" aria-expanded={panel} aria-controls="filtros" onClick={() => setPanel((v) => !v)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6" /></svg>
+              Filtros{nFiltros > 0 ? ` (${nFiltros})` : ""}
+            </button>
+            {panel && <button type="button" className="sheet-veil" aria-label="Cerrar filtros" onClick={() => setPanel(false)} />}
+            <form id="filtros" className="filterpanel" data-open={panel} role="search" aria-label="Filtrar el catálogo" onSubmit={(e) => e.preventDefault()}>
+              <div className="filters__field">
+                <label htmlFor="q">Buscar</label>
+                <input id="q" type="search" value={q} maxLength={80} placeholder="Nombre o color" onChange={(e) => setQ(e.target.value)} />
+              </div>
+              {showShape && (
+                <>
+                  <div className="filters__field"><label htmlFor="shape">Forma</label>
+                    <select id="shape" value={filters.shape} onChange={(e) => update({ shape: e.target.value })}><option value="">Todas</option>{facets.data?.shapes.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</select></div>
+                  <div className="filters__field"><label htmlFor="gender">Para</label>
+                    <select id="gender" value={filters.gender} onChange={(e) => update({ gender: e.target.value })}><option value="">Todos</option>{Object.entries(GENDERS).filter(([k]) => k !== "unisex").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+                </>
+              )}
+              <div className="filters__field"><label htmlFor="material">Material</label>
+                <select id="material" value={filters.material} onChange={(e) => update({ material: e.target.value })}><option value="">Todos</option>{facets.data?.materials.map((m) => <option key={m}>{m}</option>)}</select></div>
+              <div className="filters__field"><label htmlFor="max">Precio máximo</label>
+                <select id="max" value={filters.max} onChange={(e) => update({ max: e.target.value })}><option value="">Sin límite</option>{[300, 600, 1000, 1500, 2500].map((n) => <option key={n} value={n}>Hasta C$ {n}</option>)}</select></div>
+              <button type="button" className="btn filterpanel__done" onClick={() => setPanel(false)}>Ver {products.meta?.total ?? ""} productos</button>
+              {active && <button type="button" className="link filterpanel__clear" onClick={() => setParams({}, { replace: true })}>Quitar filtros</button>}
+            </form>
+          </div>
+
+          <div className="catalog__main">
+            <div className="toolbar">
+              <p className="results num" role="status" aria-live="polite">{products.meta ? `${products.meta.total} ${products.meta.total === 1 ? "producto" : "productos"}` : "\u00a0"}</p>
+              <div className="toolbar__sort">
+                <label htmlFor="sort">Ordenar</label>
+                <select id="sort" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              </div>
+            </div>
+
+            {etiquetas.length > 0 && (
+              <ul className="applied" aria-label="Filtros aplicados">
+                {etiquetas.map(([k, t]) => <li key={k}><button type="button" onClick={() => { if (k === "q") setQ(""); update({ [k]: "" }); }}>{t} <span aria-hidden="true">×</span><span className="visually-hidden">, quitar</span></button></li>)}
+              </ul>
+            )}
+            <h2 className="visually-hidden">Productos</h2>
+            {products.loading && !products.data && <GridSkeleton />}
+            {products.error && <ErrorNote error={products.error} />}
+            {products.data && products.data.length === 0 && (
+              <div className="state"><p>Ningún producto coincide con esa búsqueda.</p><button type="button" className="btn btn--ghost" onClick={limpiar}>Ver todo el catálogo</button></div>
+            )}
+            {products.data?.length > 0 && <ul className="grid grid--entra" key={products.data.map((p) => p.slug).join()} aria-busy={products.loading}>{products.data.map((p, i) => <li key={p.slug} style={{ "--n": i % 8 }}><ProductCard product={p} priority={i < 2} /></li>)}</ul>}
+            {products.meta?.pages > 1 && (
+              <nav className="pager" aria-label="Páginas del catálogo">
+                <button type="button" className="btn btn--ghost" disabled={products.meta.page <= 1} onClick={() => update({ page: String(products.meta.page - 1) })}>Anterior</button>
+                <p className="num">Página {products.meta.page} de {products.meta.pages}</p>
+                <button type="button" className="btn btn--ghost" disabled={products.meta.page >= products.meta.pages} onClick={() => update({ page: String(products.meta.page + 1) })}>Siguiente</button>
+              </nav>
+            )}
           </div>
         </div>
-
-        {panel && (
-          <form id="filtros" className="filterpanel" role="search" onSubmit={(e) => e.preventDefault()}>
-            <div className="filters__field">
-              <label htmlFor="q">Buscar</label>
-              <input id="q" type="search" value={q} maxLength={80} placeholder="Nombre o color" onChange={(e) => setQ(e.target.value)} />
-            </div>
-            {showShape && (
-              <>
-                <div className="filters__field"><label htmlFor="shape">Forma</label>
-                  <select id="shape" value={filters.shape} onChange={(e) => update({ shape: e.target.value })}><option value="">Todas</option>{facets.data?.shapes.map((s) => <option key={s} value={s}>{s[0].toUpperCase() + s.slice(1)}</option>)}</select></div>
-                <div className="filters__field"><label htmlFor="gender">Para</label>
-                  <select id="gender" value={filters.gender} onChange={(e) => update({ gender: e.target.value })}><option value="">Todos</option>{Object.entries(GENDERS).filter(([k]) => k !== "unisex").map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-              </>
-            )}
-            <div className="filters__field"><label htmlFor="material">Material</label>
-              <select id="material" value={filters.material} onChange={(e) => update({ material: e.target.value })}><option value="">Todos</option>{facets.data?.materials.map((m) => <option key={m}>{m}</option>)}</select></div>
-            <div className="filters__field"><label htmlFor="max">Precio máximo</label>
-              <select id="max" value={filters.max} onChange={(e) => update({ max: e.target.value })}><option value="">Sin límite</option>{[300, 600, 1000, 1500, 2500].map((n) => <option key={n} value={n}>Hasta C$ {n}</option>)}</select></div>
-            {active && <button type="button" className="link filterpanel__clear" onClick={() => setParams({}, { replace: true })}>Quitar filtros</button>}
-          </form>
-        )}
-
-        {products.loading && !products.data && <Loading label="Cargando el catálogo" />}
-        {products.error && <ErrorNote error={products.error} />}
-        {products.data && products.data.length === 0 && (
-          <div className="state"><p>Ningún producto coincide con esa búsqueda.</p><button type="button" className="btn btn--ghost" onClick={limpiar}>Ver todo el catálogo</button></div>
-        )}
-        {products.data?.length > 0 && <ul className="grid" aria-busy={products.loading}>{products.data.map((p) => <li key={p.slug}><ProductCard product={p} /></li>)}</ul>}
-        {products.meta?.pages > 1 && (
-          <nav className="pager" aria-label="Páginas del catálogo">
-            <button type="button" className="btn btn--ghost" disabled={products.meta.page <= 1} onClick={() => update({ page: String(products.meta.page - 1) })}>Anterior</button>
-            <p className="num">Página {products.meta.page} de {products.meta.pages}</p>
-            <button type="button" className="btn btn--ghost" disabled={products.meta.page >= products.meta.pages} onClick={() => update({ page: String(products.meta.page + 1) })}>Siguiente</button>
-          </nav>
-        )}
       </div>
     </section>
   );

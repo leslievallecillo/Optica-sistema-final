@@ -14,8 +14,28 @@ export function Field({ label, error, hint, children, className = "" }) {
   );
 }
 
+// Texto visible de un botón (para elegir su color según la acción).
+const textoDe = (n) => (typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(textoDe).join("") : n?.props?.children ? textoDe(n.props.children) : "");
+
+// Un color por tipo de acción en todo el sistema:
+//   primary  → acción principal (Guardar, Nuevo, Registrar)        azul sólido
+//   ghost    → acción secundaria (Editar, Kardex, Imprimir)         blanco con borde
+//   cancel   → Cancelar / Volver / Cerrar                          gris
+//   success  → marcar, cobrar, confirmar un avance                  verde
+//   danger   → anular, eliminar, desactivar, cerrar sesión          rojo
+// "-soft" es la versión con borde (para filas de tablas); el sólido se usa en la confirmación.
+function tonoDe(variant, texto) {
+  if (variant !== "primary" && variant !== "ghost") return variant;
+  const t = texto.trim().toLowerCase();
+  if (/^(cancelar|volver|cerrar|no, volver)$/.test(t)) return "cancel";
+  if (/^(anular|eliminar|borrar|desactivar|cerrar sesión|quitar|rechazar|dar de baja)/.test(t)) return variant === "ghost" ? "danger-soft" : "danger";
+  if (/^(marcar|cobrar|reactivar|aplicar ajuste|entregar|aprobar|activar|registrar pago)/.test(t)) return variant === "ghost" ? "success-soft" : "success";
+  return variant;
+}
+
 export function Button({ variant = "primary", busy, children, ...p }) {
-  return <button type="button" {...p} className={`abtn abtn--${variant} ${p.className ?? ""}`} disabled={p.disabled || busy} aria-busy={busy || undefined}>{busy ? "Guardando…" : children}</button>;
+  const tono = tonoDe(variant, textoDe(children));
+  return <button type="button" {...p} className={`abtn abtn--${tono} ${p.className ?? ""}`} disabled={p.disabled || busy} aria-busy={busy || undefined}>{busy ? "Guardando…" : children}</button>;
 }
 
 export function Badge({ tone = "neutral", children }) {
@@ -37,7 +57,7 @@ export function Modal({ title, onClose, children, wide, footer, sinCerrar }) {
   return (
     <dialog ref={ref} className={`modal ${wide ? "modal--wide" : ""}`} onMouseDown={(e) => e.target === ref.current && onClose()}>
       <div className="modal__box">
-        <header className="modal__head"><h2>{title}</h2>{!sinCerrar && <button type="button" className="abtn abtn--ghost" onClick={onClose} aria-label="Cerrar">Cerrar</button>}</header>
+        <header className="modal__head"><h2>{title}</h2>{!sinCerrar && <button type="button" className="abtn abtn--cancel" onClick={onClose} aria-label="Cerrar">Cerrar</button>}</header>
         <div className="modal__body">{children}</div>
         {footer && <footer className="modal__foot">{footer}</footer>}
       </div>

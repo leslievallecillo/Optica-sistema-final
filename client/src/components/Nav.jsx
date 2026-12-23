@@ -4,7 +4,6 @@ import { useNegocio } from "../lib/store.js";
 import Logo from "./Logo.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import { Icon } from "./Icons.jsx";
-import { cart, useCart } from "../lib/cart.js";
 
 export default function Nav() {
   const [open, setOpen] = useState(false);
@@ -14,8 +13,14 @@ export default function Nav() {
   const { pathname } = useLocation();
   const nav = useNavigate();
   const n = useNegocio();
-  const { cuenta } = useCart();
   useEffect(() => { setOpen(false); setBuscando(false); }, [pathname]);
+  const [bajo, setBajo] = useState(false);
+  useEffect(() => {
+    const f = () => setBajo(window.scrollY > 24);
+    f();
+    window.addEventListener("scroll", f, { passive: true });
+    return () => window.removeEventListener("scroll", f);
+  }, []);
   useEffect(() => {
     if (!open && !buscando) return undefined;
     const onKey = (e) => { if (e.key === "Escape") { setOpen(false); setBuscando(false); } };
@@ -32,10 +37,10 @@ export default function Nav() {
 
   return (
     <header className="site-head">
-      <div className="bar">
+      <div className="bar" data-scrolled={bajo}>
         <div className="container bar__in">
           <Link to="/" className="brand" aria-label={`${n?.business_name || "Óptica 2020"}, inicio`}>
-            <Logo size={52} priority /><span>{n?.business_name || "Óptica 2020"}</span>
+            <Logo size={42} priority /><span>{n?.business_name || "Óptica 2020"}</span>
           </Link>
           <div className="bar__left">
             <nav id="menu" className="bar__menu" data-open={open} aria-label="Principal">
@@ -45,6 +50,7 @@ export default function Nav() {
                 <li><NavLink to="/servicios">Servicios</NavLink></li>
                 <li><NavLink to="/promociones">Promociones</NavLink></li>
                 <li><NavLink to="/contacto">Contacto</NavLink></li>
+                <li className="bar__mcta"><Link to="/contacto" className="btn">Agendar cita</Link></li>
               </ul>
             </nav>
           </div>
@@ -53,9 +59,6 @@ export default function Nav() {
               <Icon name={buscando ? "close" : "search"} size={22} /><span className="visually-hidden">{buscando ? "Cerrar búsqueda" : "Buscar"}</span>
             </button>
             <ThemeToggle className="iconbtn" />
-            <button type="button" className="iconbtn cartbtn" onClick={() => cart.abrir(true)}>
-              <Icon name="bag" size={22} />{cuenta > 0 && <span className="cartbtn__n num">{cuenta}</span>}<span className="visually-hidden">Carrito, {cuenta} {cuenta === 1 ? "producto" : "productos"}</span>
-            </button>
             <Link to="/contacto" className="btn btn--sm bar__cta">Agendar cita</Link>
             <button className="iconbtn bar__burger" type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen((o) => !o)}>
               <Icon name={open ? "close" : "menu"} size={24} /><span className="visually-hidden">{open ? "Cerrar menú" : "Abrir menú"}</span>

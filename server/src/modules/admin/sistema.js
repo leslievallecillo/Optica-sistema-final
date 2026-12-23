@@ -105,7 +105,7 @@ sistema.put("/usuarios/:id", permitir("usuarios"), asyncHandler(async (req, res)
 sistema.get("/sesiones", permitir("usuarios"), asyncHandler(async (req, res) => {
   const { rows } = await query(
     `SELECT s.id, s.usuario_id AS "usuarioId", u.nombres || ' ' || u.apellidos AS usuario, u.rol, s.ip, s.user_agent AS "userAgent", s.creada_en AS "creadaEn", s.expira_en AS "expiraEn", (s.id = $1) AS "esMia"
-     FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE NOT s.revocada AND s.expira_en > now() ORDER BY s.creada_en DESC`, [req.user.sesionId]);
+     FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE NOT s.revocada AND s.expira_en > now() AND s.ultima_actividad > now() - interval '30 minutes' ORDER BY s.creada_en DESC`, [req.user.sesionId]);
   res.json({ data: rows });
 }));
 sistema.post("/sesiones/:id/cerrar", permitir("usuarios"), asyncHandler(async (req, res) => {

@@ -2,18 +2,21 @@ import { Link } from "react-router-dom";
 import { useApi, useTitle } from "../lib/hooks.js";
 import { useNegocio } from "../lib/store.js";
 import ProductCard from "../components/ProductCard.jsx";
+import Hero3D from "../components/Hero3D.jsx";
+import Galeria from "../components/Galeria.jsx";
 import InquiryForm from "../components/InquiryForm.jsx";
 import Fill from "../components/Fill.jsx";
-import WebCatalog from "../components/WebCatalog.jsx";
+import GridSkeleton from "../components/Skeleton.jsx";
+import { PromoCard } from "../components/WebCatalog.jsx";
+import { formatPrice } from "../lib/format.js";
 import { Icon, waLink } from "../components/Icons.jsx";
 import Reveal from "../components/Reveal.jsx";
 import Redes from "../components/Redes.jsx";
-import { Loading, ErrorNote } from "../components/State.jsx";
+import { ErrorNote } from "../components/State.jsx";
 
 export default function Home() {
   useTitle("");
   const novedades = useApi("/catalog/products?sort=recientes&limit=8");
-  const categories = useApi("/catalog/categories");
   const services = useApi("/services");
   const web = useApi("/web-catalog");
   const n = useNegocio();
@@ -21,68 +24,80 @@ export default function Home() {
 
   const mapa = n?.mapEmbed || (n?.address ? `https://www.google.com/maps?q=${encodeURIComponent(`${n.address}, Nicaragua`)}&output=embed` : "");
   const destacados = (services.data ?? []).slice(0, 3);
-  const ICONOS = ["eye", "shield", "sparkle"];
+  const promos = web.data?.filter((i) => i.section === "promociones") ?? [];
+  const elegidos = web.data?.filter((i) => i.section === "destacados") ?? [];
 
   return (
     <>
-      <section className="hero6">
-        <span className="blob blob--a" aria-hidden="true" /><span className="blob blob--b" aria-hidden="true" />
-        <div className="container hero6__grid">
-          <div className="glass hero6__card">
-            <h1>Lentes hechos a tu medida</h1>
-            <p className="hero6__lead">Examen visual, monturas y lentes en un solo lugar.</p>
-            {categories.data?.length > 0 && (
-              <ul className="chips" aria-label="Categorías">
-                {categories.data.map((c) => <li key={c.slug}><Link to={`/catalogo?category=${c.slug}`}>{c.name}</Link></li>)}
-              </ul>
-            )}
-            <div className="actions">
-              <Link to="/contacto" className="btn">Agendar cita</Link>
-              <Link to="/catalogo" className="btn btn--ghost">Ver catálogo</Link>
-            </div>
-          </div>
-          <figure className="hero6__fig">
-            <img src={n?.heroImage || "/img/catalogo/p947885.jpg"} alt="Monturas de madera sobre un fondo azul verdoso" fetchPriority="high" width="900" height="709" />
-          </figure>
-        </div>
-      </section>
+      <Hero3D />
 
-      {destacados.length > 0 && (
-        <Reveal as="section" className="container feats" aria-label="Servicios destacados">
-          <ul className="feats__list">
-            {destacados.map((s, i) => (
-              <li key={s.slug} className="feat">
-                <span className="feat__ico"><Icon name={ICONOS[i]} size={24} /></span>
-                <div><h2>{s.name}</h2><p>{s.summary}</p></div>
-              </li>
-            ))}
-          </ul>
-        </Reveal>
+      {elegidos.length > 0 && (
+        <section className="section">
+          <div className="container">
+            <Reveal className="split-head"><h2>Destacados</h2></Reveal>
+            <ul className="picks">
+              {elegidos.slice(0, 3).map((i) => (
+                <Reveal as="li" key={i.id} className="pick">
+                  <div className="pick__media">{i.imageUrl && <img src={i.imageUrl} alt="" loading="lazy" decoding="async" />}</div>
+                  <div className="pick__body">
+                    <h3>{i.title}</h3>
+                    {i.description && <p>{i.description}</p>}
+                    {(i.price != null || i.label) && <p className="pick__price num">{formatPrice(i.price) ?? i.label}</p>}
+                    <Link to="/contacto" className="link">Preguntar por este modelo</Link>
+                  </div>
+                </Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
       )}
 
       <section className="section">
         <div className="container">
-          <Reveal className="center-head"><h2>Nuestros productos</h2><Link to="/catalogo?sort=recientes" className="link">Ver todo el catálogo</Link></Reveal>
-          {novedades.loading && <Loading />}
+          <Reveal className="split-head"><h2>Recién llegados</h2><Link to="/catalogo?sort=recientes" className="link">Ver todo el catálogo</Link></Reveal>
+          {novedades.loading && <GridSkeleton />}
           {novedades.error && <ErrorNote error={novedades.error} />}
-          {novedades.data && <ul className="grid">{novedades.data.map((p) => <li key={p.slug}><ProductCard product={p} /></li>)}</ul>}
+          {novedades.data && <ul className="grid">{novedades.data.map((p) => <Reveal as="li" key={p.slug}><ProductCard product={p} /></Reveal>)}</ul>}
         </div>
       </section>
 
-      {web.data?.length > 0 && <WebCatalog items={web.data.filter((i) => i.section !== "otros")} limit={3} />}
+      {destacados.length > 0 && (
+        <section className="section section--tint" aria-labelledby="care-t">
+          <div className="container care__in">
+            <div className="care__head">
+              <h2 id="care-t">Cuidamos tu vista antes y después de la compra</h2>
+              <Link to="/servicios" className="link">Todos los servicios</Link>
+            </div>
+            <ul className="care__list">
+              {destacados.map((s) => (
+                <Reveal as="li" key={s.slug}><h3>{s.name}</h3><p>{s.summary}</p></Reveal>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      {promos.length > 0 && (
+        <section className="section" aria-labelledby="deals-t">
+          <div className="container">
+            <Reveal className="split-head"><h2 id="deals-t">Promociones</h2><Link to="/promociones" className="link">Ver todas</Link></Reveal>
+            <ul className="deals__list">{promos.slice(0, 3).map((i) => <PromoCard key={i.id} item={i} />)}</ul>
+          </div>
+        </section>
+      )}
 
       {nosotros.length > 0 && (
-        <section className="section section--tint">
+        <section className="section">
           <div className="container about3">
             <Reveal className="about3__photo">
-              <img src={n?.aboutImage || "/img/catalogo/p27353349.jpg"} alt="Monturas sobre un pedestal blanco" loading="lazy" decoding="async" width="900" height="1350" />
+              <img src={n?.aboutImage || "/img/optica/consultorio.webp"} alt="Recepción de Óptica 20/20 con su equipo y una paciente" style={{ objectPosition: "50% 30%" }} loading="lazy" decoding="async" width="900" height="1350" />
             </Reveal>
             <Reveal className="about3__text" delay={120}>
               <h2>Nosotros</h2>
               {n?.tagline && <p className="about3__intro">{n.tagline}</p>}
               <ul className="about3__list">
-                {nosotros.map(([t, x], i) => (
-                  <li key={t}><span className="feat__ico"><Icon name={["sparkle", "eye", "shield"][i]} size={22} /></span><div><h3>{t}</h3><p>{x}</p></div></li>
+                {nosotros.map(([t, x]) => (
+                  <li key={t}><div><h3>{t}</h3><p>{x}</p></div></li>
                 ))}
               </ul>
               <Link to="/servicios" className="btn btn--sm">Conocer los servicios</Link>
@@ -91,14 +106,23 @@ export default function Home() {
         </section>
       )}
 
-      {n?.whatsapp && (
-        <section className="band">
-          <div className="container band__in">
+      <Galeria texto="Fotos de nuestro local en Managua." />
+
+      <section className="book">
+        <div className="book__in">
+          <Reveal className="book__text">
             <h2>Agenda tu examen visual</h2>
-            <a className="btn btn--light" href={waLink(n.whatsapp, "Hola, quisiera agendar una cita.")} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>
-          </div>
-        </section>
-      )}
+            <p>Dinos qué día te queda mejor y te confirmamos la hora. El examen lo hace un optometrista en la óptica.</p>
+            <div className="actions">
+              <Link to="/contacto" className="btn">Agendar cita</Link>
+              {n?.whatsapp && <a className="btn btn--inv" href={waLink(n.whatsapp, "Hola, quisiera agendar una cita.")} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}
+            </div>
+          </Reveal>
+          <figure className="book__foto">
+            <img src="/img/optica/optometrista.webp" alt="Optometrista de Óptica 20/20 frente a la cartilla de visión" loading="lazy" decoding="async" width="851" height="1035" />
+          </figure>
+        </div>
+      </section>
 
       <section className="section">
         <div className="container visit">

@@ -3,7 +3,6 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import Nav from "./components/Nav.jsx";
 import Footer from "./components/Footer.jsx";
 import WhatsAppFab from "./components/WhatsAppFab.jsx";
-import CartDrawer from "./components/CartDrawer.jsx";
 import Home from "./pages/Home.jsx";
 import Catalog from "./pages/Catalog.jsx";
 import Product from "./pages/Product.jsx";
@@ -23,7 +22,7 @@ function ScrollToTop() {
 function Public() {
   const { pathname } = useLocation();
   return (
-    <>
+    <div className="site">
       <a className="skip" href="#main">Saltar al contenido</a>
       <ScrollToTop />
       <Nav />
@@ -40,8 +39,7 @@ function Public() {
       </main>
       <Footer />
       <WhatsAppFab />
-      <CartDrawer />
-    </>
+    </div>
   );
 }
 

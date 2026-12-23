@@ -7,7 +7,7 @@ import { Loading, ErrorNote } from "../components/State.jsx";
 import LensMark from "../components/LensMark.jsx";
 import { Icon, waLink } from "../components/Icons.jsx";
 import { useNegocio } from "../lib/store.js";
-import AddToCart from "../components/AddToCart.jsx";
+import Carousel from "../components/Carousel.jsx";
 import NotFound from "./NotFound.jsx";
 
 export default function Product() {
@@ -43,8 +43,7 @@ export default function Product() {
               <p className="product__price num">{formatPrice(p.price) ?? "Consultar precio"}</p>
               {p.description && <p className="lead">{p.description}</p>}
               <div className="actions">
-                <AddToCart product={p} solid />
-                {negocio?.whatsapp && <a className="btn btn--ghost" href={waLink(negocio.whatsapp, `Hola, quisiera información sobre ${prettyModel(p.name)} (${p.slug}).`)} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />Consultar por WhatsApp</a>}
+                {negocio?.whatsapp && <a className="btn" href={waLink(negocio.whatsapp, `Hola, quisiera información sobre ${prettyModel(p.name)} (${p.slug}).`)} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />Consultar por WhatsApp</a>}
                 <a className={negocio?.whatsapp ? "btn btn--ghost" : "btn"} href="#consulta">Enviar una consulta</a>
               </div>
               <table className="specs">
@@ -70,9 +69,9 @@ export default function Product() {
         <section className="section">
           <div className="container">
             <h2>Más en {p.category.toLowerCase()}</h2>
-            <ul className="grid grid--three">
-              {related.map((r) => <li key={r.slug}><ProductCard product={r} /></li>)}
-            </ul>
+            <Carousel label="Productos relacionados">
+              {related.map((r) => <ProductCard key={r.slug} product={r} />)}
+            </Carousel>
           </div>
         </section>
       )}

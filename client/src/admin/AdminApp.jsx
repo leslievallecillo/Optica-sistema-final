@@ -128,7 +128,7 @@ function Shell() {
           </button>
           <ThemeToggle />
           <button type="button" className="abtn abtn--ghost" onClick={() => setPass(true)}>Contraseña</button>
-          <button type="button" className="abtn abtn--ghost" onClick={logout}><Icon name="out" size={16} />Salir</button>
+          <button type="button" className="abtn abtn--ghost" onClick={() => logout()}><Icon name="out" size={16} />Salir</button>
         </div>
       </header>
       <nav id="lateral" className="side" data-open={menu} aria-label="Sistema">

@@ -9,10 +9,17 @@ export function useApi(path) {
     if (!path) { setState({ data: null, meta: null, extra: null, error: null, loading: false }); return undefined; }
     const ctrl = new AbortController();
     setState((s) => ({ ...s, loading: true, error: null }));
+    let reintento;
+    const ok = (json) => setState({ data: json.data, meta: json.meta ?? null, extra: json.related ?? null, error: null, loading: false });
+    const falla = (error) => { if (error.name !== "AbortError") setState({ data: null, meta: null, extra: null, error, loading: false }); };
+    // Si la API está reiniciando (por ejemplo al guardar un archivo en desarrollo), se reintenta una vez antes de mostrar el error.
     api(path, { signal: ctrl.signal })
-      .then((json) => setState({ data: json.data, meta: json.meta ?? null, extra: json.related ?? null, error: null, loading: false }))
-      .catch((error) => { if (error.name !== "AbortError") setState({ data: null, meta: null, extra: null, error, loading: false }); });
-    return () => ctrl.abort();
+      .then(ok)
+      .catch((error) => {
+        if (error.name === "AbortError" || (error.status && error.status < 500)) return falla(error);
+        reintento = setTimeout(() => api(path, { signal: ctrl.signal }).then(ok).catch(falla), 1200);
+      });
+    return () => { ctrl.abort(); clearTimeout(reintento); };
   }, [path, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
   return { ...state, reload };

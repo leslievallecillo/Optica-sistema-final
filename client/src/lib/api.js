@@ -6,11 +6,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = "GET", body, signal, form } = {}) {
+export async function api(path, { method = "GET", body, signal, form, latido = false } = {}) {
   let res;
   const headers = {};
   if (method !== "GET") headers["X-Requested-With"] = "optica";   // defensa CSRF (la exige el servidor)
   if (body) headers["Content-Type"] = "application/json";
+  if (latido) headers["X-Latido"] = "1";   // comprobación de sesión que no cuenta como actividad
   try {
     res = await fetch(`/api${path}`, { method, signal, headers, credentials: "same-origin", body: form ?? (body ? JSON.stringify(body) : undefined) });
   } catch (err) {
@@ -19,7 +20,7 @@ export async function api(path, { method = "GET", body, signal, form } = {}) {
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && path.startsWith("/admin")) window.dispatchEvent(new Event("optica:sesion-expirada"));
+    if (res.status === 401 && (path.startsWith("/admin") || latido)) window.dispatchEvent(new CustomEvent("optica:sesion-expirada", { detail: json?.error?.message }));
     const det = json?.error?.details;
     const msg = Array.isArray(det) && det.length && json?.error?.message === "Datos inválidos" ? det.map((d) => d.message).join(". ") : json?.error?.message;
     throw new ApiError(msg ?? "Algo salió mal", res.status, det);

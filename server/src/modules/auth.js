@@ -33,6 +33,8 @@ auth.post("/login", loginLimiter, asyncHandler(async (req, res) => {
   }
   const token = newToken();
   await query("UPDATE usuarios SET intentos_fallidos = 0, bloqueado_hasta = NULL, ultimo_acceso = now() WHERE id = $1", [u.id]);
+  // Una sola sesión por usuario: si había otra abierta (otro dispositivo o navegador), se cierra.
+  await query("UPDATE sesiones SET revocada = true, motivo_cierre = 'otro_dispositivo' WHERE usuario_id = $1 AND NOT revocada", [u.id]);
   await query("INSERT INTO sesiones (usuario_id, token_hash, ip, user_agent, expira_en) VALUES ($1,$2,$3,$4, now() + ($5 || ' hours')::interval)",
     [u.id, sha256(token), req.ip, (req.headers["user-agent"] ?? "").slice(0, 250), String(SESSION_HOURS)]);
   await auditar({ user: u, ip: req.ip }, "login", "usuarios", u.id);
@@ -43,7 +45,7 @@ auth.post("/login", loginLimiter, asyncHandler(async (req, res) => {
 auth.get("/me", requireAuth, (req, res) => res.json({ data: publico(req.user) }));
 
 auth.post("/logout", asyncHandler(async (req, res) => {
-  if (req.user) await query("UPDATE sesiones SET revocada = true WHERE id = $1", [req.user.sesionId]);
+  if (req.user) await query("UPDATE sesiones SET revocada = true, motivo_cierre = 'salida' WHERE id = $1", [req.user.sesionId]);
   clearSessionCookie(res);
   res.json({ data: { ok: true } });
 }));
