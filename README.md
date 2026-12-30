@@ -37,7 +37,7 @@ Los mismos grupos del sistema anterior; solo cambiaron los que pidió la óptica
 | Grupo | Pantallas |
 |---|---|
 | Inicio | Resumen del negocio (ventas, compras, por cobrar, inventario) y, debajo, próximas citas y renovaciones |
-| Ingresos y egresos | Ingresos (cobros), egresos (compras y gastos) y utilidad, con gráfico por mes, movimientos y registro de gastos |
+| Estadísticas | Ventas, ticket promedio, cobros, utilidad, lo que más se vende, vendedores, días fuertes e inventario |
 | Clientes | Clientes, **Nuevo expediente**, **Expedientes** y Citas, como módulos separados |
 | Ventas | Historial, Nueva venta, Entregas, Garantías y Reclamos |
 | Compras | Historial (con detalle y anulación), Nueva compra y Proveedores |
@@ -60,6 +60,16 @@ Lo que cambió respecto al sistema anterior, por pedido de la óptica:
 - **Inventario:** foto del producto en la lista y alertas de stock bajo y agotados.
 - **Inventario:** el Excel de 2026 (62 productos) y las siete categorías: aros, estuches, lanillas, spray de limpieza, cordones, nariceras y tornillos.
 
+### Herramientas de mostrador
+
+- **Cuadre de caja:** un cierre por día (solo efectivo), con diferencia y motivo. Administrador o gerente pueden reabrirlo.
+- **Cotizaciones:** se guardan con número y vigencia, toman el precio del inventario, se imprimen en hoja propia y se convierten en venta.
+- **Gastos:** se registran en Cuadre de caja.
+- **Personalizar tienda** (Configuración): color, anuncio, portada, banner, catálogo, WhatsApp, pie y datos para Google.
+- **WhatsApp:** desde una venta, Entregas, Renovaciones y las cotizaciones se abre el mensaje ya redactado; la persona lo envía.
+- **Entrega prometida:** fecha opcional por lente, con aviso de atrasos.
+- **Requiere atención** (Inicio) y **Ocultar montos** (barra superior).
+
 ### Recuperar contraseña por correo
 
 Define `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM` en `.env`. Sin SMTP, el enlace de recuperación (vale 15 minutos) se imprime en la consola del servidor.
@@ -73,12 +83,20 @@ npm run db:demo
 Carga unos 20 registros por módulo: usuarios, clientes, expedientes, citas, ventas, entregas, garantías, reclamos, proveedores, compras, mensajes del sitio, catálogo web y auditoría. También completa precios, colores y fotos de ejemplo (dibujos SVG en `client/public/demo`) de los aros del Excel.
 Los usuarios de prueba usan la contraseña `Demo-Optica-2026` (el correo de cada uno se ve en Seguridad > Usuarios). No se ejecuta si `NODE_ENV=production`. Para borrarlos: `npm run db:reset`, `npm run db:setup`, y `npm run admin:reset -- "<contraseña>"`.
 
+## Entrar con Google (opcional)
+
+1. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials) crea un **ID de cliente de OAuth** de tipo "Aplicación web".
+2. En "Orígenes de JavaScript autorizados" agrega `http://localhost:5173` y `http://localhost` (y tu dominio al publicar).
+3. Pega el ID en `GOOGLE_CLIENT_ID=` del archivo `.env` y reinicia el servidor.
+
+Solo entran los correos que ya son usuarios activos en Seguridad > Usuarios; Google no crea cuentas.
+
 ## Imágenes y logo
 
 - El logo se cambia en **Configuración > Datos de la empresa**; allí mismo se puede volver al original.
 - Las fotos de productos y del catálogo web se suben desde el sistema. El navegador las reduce a WebP (máx. 1400 px) antes de enviarlas.
 - image2url.com: no ofrece subida automática gratis (su API es de pago y solo tiene herramientas de conversión). Se usa a mano: subes la foto en https://www.image2url.com/es (gratis, hasta 2 MB y 5 al día sin cuenta), copias el enlace y lo pegas en el campo "o pega el enlace de una imagen ya subida" que tienen todos los campos de imagen del sistema.
-- Subida automática gratuita: crea una cuenta en Cloudinary y pon `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` en `.env`. Sin ellas, las fotos se guardan en `server/uploads`.
+- Subida automática gratuita: crea una cuenta en ImgBB, copia tu clave en https://api.imgbb.com y ejecuta `npm run imagenes`, que sube una imagen de prueba y guarda `IMGBB_API_KEY` en `.env`. También se admite Cloudinary (`CLOUDINARY_*`). Sin ninguno no se aceptan archivos (nada se guarda en el equipo); solo enlaces.
 - Modo claro y oscuro: botón en el sitio y en el sistema; recuerda la elección de cada persona.
 - Guía para el personal dentro del sistema: **Cómo se usa el sistema**.
 
@@ -111,7 +129,7 @@ Las fotos de `client/public/img/catalogo/` vienen de Pexels (licencia gratuita p
 
 Cada reporte (Ventas, Compras, Inventario, Utilidades, Kardex) se imprime con su propio documento: membrete con logo y datos de la óptica, filtros aplicados, cifras clave, tabla con encabezado repetido, número de página y líneas de firma. Se imprime en hoja A4 horizontal; para PDF, elegir "Guardar como PDF" en el diálogo de impresión.
 
-## Ingresos y egresos: cómo se calcula
+## Utilidad: cómo se calcula
 
 Ingresos = lo cobrado a clientes en el período. Egresos = compras registradas + gastos (alquiler, servicios, salarios…). Utilidad = ingresos menos egresos. Se quitaron el balance general, el estado de resultados y las cuentas.
 
@@ -148,3 +166,16 @@ En Configuración > Datos de la empresa se cargan Facebook, Instagram y TikTok (
 - La sesión se cierra sola tras **30 minutos sin usar el sistema**, a las **8 horas** como máximo y al **cerrar el navegador** (la cookie no queda guardada).
 - En desarrollo se crea el usuario de prueba `prueba@optica2020.demo` (administrador) con la contraseña de los datos de demostración. No se crea en producción.
 
+## Pruebas
+
+Con PostgreSQL encendido (`npm run dev:db`):
+
+```powershell
+npm test -w server
+```
+
+Crean una base aparte (`optica2020_test`), la usan y la borran; tus datos no se tocan.
+
+## Auditoría
+
+La base de datos registra sola cada alta, cambio y baja hecha desde el sistema, con usuario, IP, fecha y los valores anteriores y nuevos. Los registros no se pueden modificar ni borrar. Se consultan en Seguridad > Auditoría.
