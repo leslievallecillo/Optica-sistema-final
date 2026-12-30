@@ -53,7 +53,7 @@ export async function seed() {
     const { rowCount } = await client.query("SELECT 1 FROM usuarios WHERE rol='administrador' LIMIT 1");
     if (!rowCount) {
       const pass = process.env.SEED_ADMIN_PASSWORD || randomPassword();
-      const email = process.env.SEED_ADMIN_EMAIL || "leslievallecillo52@gmail.com";
+      const email = process.env.SEED_ADMIN_EMAIL || "opticasistema2020@gmail.com";
       await client.query(
         `INSERT INTO usuarios (nombres,apellidos,email,password_hash,rol,debe_cambiar_password) VALUES ('Administrador','Óptica 2020',$1,$2,'administrador',true)`,
         [email, hashPassword(pass)]);

@@ -1,7 +1,9 @@
-import Icon from "./Icon.jsx";
+import Icon, { iconoDe } from "./Icon.jsx";
+import { useLocation } from "react-router-dom";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { api } from "../lib/api.js";
+import { api, EVENTO_OCUPADO } from "../lib/api.js";
 import { reducirImagen } from "../lib/imagen.js";
+import { Alertas, alerta, alertaDe } from "./Alertas.jsx";
 
 export function Field({ label, error, hint, children, className = "" }) {
   return (
@@ -33,9 +35,21 @@ function tonoDe(variant, texto) {
   return variant;
 }
 
-export function Button({ variant = "primary", busy, children, ...p }) {
-  const tono = tonoDe(variant, textoDe(children));
-  return <button type="button" {...p} className={`abtn abtn--${tono} ${p.className ?? ""}`} disabled={p.disabled || busy} aria-busy={busy || undefined}>{busy ? "Guardando…" : children}</button>;
+export function Button({ variant = "primary", busy, children, onClick, ...p }) {
+  const texto = textoDe(children);
+  const tono = tonoDe(variant, texto);
+  const [propio, setPropio] = useState(false);
+  const vivo = useRef(true);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+  // Si la acción es asíncrona, el botón queda bloqueado hasta que responda el servidor.
+  const alPulsar = onClick && ((e) => {
+    const r = onClick(e);
+    if (tono === "cancel" && /^cancelar$/i.test(texto.trim())) alerta({ tipo: "info", titulo: "Cancelado", texto: "No se guardó ningún cambio." });
+    if (typeof r?.then === "function") { setPropio(true); r.finally(() => vivo.current && setPropio(false)); }
+  });
+  const ocupado = busy || propio;
+  return <button type="button" {...p} onClick={alPulsar} className={`abtn abtn--${tono} ${p.className ?? ""}`} disabled={p.disabled || ocupado} aria-busy={ocupado || undefined}>
+    {ocupado ? <><span className="giro" aria-hidden="true" />{/^guardar/i.test(texto.trim()) ? "Guardando…" : "Procesando…"}</> : children}</button>;
 }
 
 export function Badge({ tone = "neutral", children }) {
@@ -87,28 +101,42 @@ export const ErrorBox = ({ error, onRetry }) => (
 );
 
 export function PageHead({ title, children, sub }) {
+  const { pathname } = useLocation();
   return (
     <header className="pagehead">
-      <div><h1>{title}</h1>{sub && <p className="pagehead__sub">{sub}</p>}</div>
+      <span className="pagehead__ico" aria-hidden="true"><Icon name={iconoDe(pathname)} size={22} /></span>
+      <div className="pagehead__txt"><h1>{title}</h1>{sub && <p className="pagehead__sub">{sub}</p>}</div>
       <div className="pagehead__actions">{children}</div>
     </header>
   );
 }
 
-// Avisos breves (éxito / error)
+// Resultado de cada acción (alerta animada) y señal de "procesando"
 const ToastCtx = createContext(() => {});
 export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }) {
-  const [items, setItems] = useState([]);
-  const push = useCallback((text, tone = "ok") => {
-    const key = Math.random();
-    setItems((l) => [...l, { key, text, tone }]);
-    setTimeout(() => setItems((l) => l.filter((i) => i.key !== key)), 4500);
+  const [ocupado, setOcupado] = useState(false);
+  const capa = useRef(null);
+  const push = useCallback((text, tone = "ok") => alerta(alertaDe(text, tone)), []);
+  useEffect(() => {
+    let t;
+    const f = (e) => { clearTimeout(t); if (!e.detail) setOcupado(false); else t = setTimeout(() => setOcupado(true), 200); };
+    window.addEventListener(EVENTO_OCUPADO, f);
+    return () => { clearTimeout(t); window.removeEventListener(EVENTO_OCUPADO, f); };
   }, []);
+  // La capa va en el «top layer» para que se vea por encima de las ventanas emergentes.
+  useEffect(() => {
+    const c = capa.current; if (!c?.showPopover) return;
+    if (c.matches(":popover-open")) c.hidePopover();
+    if (ocupado) c.showPopover();
+  }, [ocupado]);
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="toasts" role="status" aria-live="polite">{items.map((i) => <p key={i.key} className={`toast toast--${i.tone}`}>{i.text}</p>)}</div>
+      <Alertas />
+      <div ref={capa} popover="manual" className="toasts" role="status" aria-live="polite">
+        {ocupado && <p className="toast toast--wait"><span className="giro" aria-hidden="true" />Procesando…</p>}
+      </div>
     </ToastCtx.Provider>
   );
 }
@@ -180,7 +208,7 @@ export function ImagenCampo({ label = "Imagen", url, endpoint, onUploaded, onFil
     const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
     if (onFile) { setVista(URL.createObjectURL(f)); onFile(f); return; }
     setBusy(true);
-    try { const u = await subirImagen(endpoint, f); onUploaded?.(u); toast("Imagen guardada"); } catch (x) { toast(x.message, "bad"); }
+    try { const u = await subirImagen(endpoint, f); onUploaded?.(u); toast("Imagen guardada correctamente"); } catch (x) { toast(x.message, "bad"); }
     setBusy(false);
   }
   const [enlace, setEnlace] = useState("");
@@ -189,7 +217,7 @@ export function ImagenCampo({ label = "Imagen", url, endpoint, onUploaded, onFil
     if (!/^https:\/\//i.test(l)) { toast("El enlace debe empezar con https://", "bad"); return; }
     if (onFile) { setVista(l); onFile(l); setEnlace(""); return; }
     setBusy(true);
-    try { const u = await subirImagen(endpoint, l); onUploaded?.(u); setEnlace(""); toast("Imagen guardada"); } catch (x) { toast(x.message, "bad"); }
+    try { const u = await subirImagen(endpoint, l); onUploaded?.(u); setEnlace(""); toast("Imagen guardada correctamente"); } catch (x) { toast(x.message, "bad"); }
     setBusy(false);
   }
   const mostrar = vista || url;
@@ -228,4 +256,44 @@ export function Campo({ label, value, onChange, mask, check, error, hint, classN
       <input type={type} value={value ?? ""} aria-invalid={!!msg} onChange={(e) => onChange(mask ? mask(e.target.value) : e.target.value)} onBlur={() => setTocado(true)} {...rest} required={false} aria-required={rest.required || undefined} />
     </Field>
   );
+}
+
+// Nombre con círculo de iniciales y una línea secundaria, para las tablas.
+export function Persona({ nombre, sub, foto, children }) {
+  const ini = String(nombre ?? "").trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  const tono = [...String(nombre ?? "")].reduce((a, c) => a + c.charCodeAt(0), 0) % 5;
+  return (
+    <span className="persona">
+      {foto ? <img src={foto} alt="" className="persona__av" /> : <span className={`persona__av persona__av--${tono}`} aria-hidden="true">{ini}</span>}
+      <span className="persona__txt">{children ?? <strong>{nombre}</strong>}{sub && <small>{sub}</small>}</span>
+    </span>
+  );
+}
+
+// Variación contra el período anterior. Sin dato anterior no se inventa un porcentaje.
+export function Delta({ actual, previo }) {
+  if (!previo) return <span className="delta">Sin período anterior</span>;
+  const p = Math.round(((actual - previo) / previo) * 100);
+  return <span className={`delta ${p > 0 ? "delta--sube" : p < 0 ? "delta--baja" : ""}`}><b>{p > 0 ? "↑ +" : p < 0 ? "↓ " : ""}{p}%</b> vs período anterior</span>;
+}
+
+// Gráfico de anillo con su lista: cada parte lleva nombre y porcentaje, no depende solo del color.
+export function Dona({ filas, nombre = (x) => x }) {
+  const total = filas.reduce((a, f) => a + f.monto, 0);
+  if (!total) return <p className="muted">Sin datos en estas fechas.</p>;
+  const partes = filas.length > 5 ? [...filas.slice(0, 4), { etiqueta: "Otros", monto: filas.slice(4).reduce((a, f) => a + f.monto, 0) }] : filas;
+  let ac = 0;
+  const tramos = partes.map((f, i) => { const a = ac; ac += (f.monto / total) * 100; return `var(--a-serie-${i + 1}) ${a}% ${ac}%`; });
+  return (
+    <div className="dona">
+      <div className="dona__aro" style={{ background: `conic-gradient(${tramos.join(",")})` }} aria-hidden="true" />
+      <ul>{partes.map((f, i) => <li key={f.etiqueta}><i style={{ background: `var(--a-serie-${i + 1})` }} aria-hidden="true" /><span>{nombre(f.etiqueta)}</span><strong className="num">{Math.round((f.monto / total) * 100)}%</strong></li>)}</ul>
+    </div>
+  );
+}
+
+// Importe en córdobas: solo deja escribir números y hasta dos decimales.
+export function Importe({ value, onChange, ...props }) {
+  const limpiar = (v) => { const [ent, ...dec] = v.replace(/,/g, ".").replace(/[^\d.]/g, "").split("."); return ent.slice(0, 8) + (dec.length ? `.${dec.join("").slice(0, 2)}` : ""); };
+  return <input type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" {...props} value={value} onChange={(e) => onChange(limpiar(e.target.value))} />;
 }

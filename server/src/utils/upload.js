@@ -4,6 +4,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { HttpError } from "./httpError.js";
+import "./certificados.js";
 
 export const UPLOADS = resolve(fileURLToPath(new URL("../../uploads", import.meta.url)));
 const EXT = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp" };
@@ -16,10 +17,10 @@ function tipoReal(b) {
   return null;
 }
 
-// Hosting gratuito de imágenes (Cloudinary). Si no está configurado, se guardan en el servidor.
-export const hostingImagenes = () => (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET ? "cloudinary" : "local");
+// Hosting gratuito de imágenes (ImgBB o Cloudinary). Sin configurarlo no se aceptan archivos, solo enlaces.
+export const hostingImagenes = () => (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET ? "cloudinary" : process.env.IMGBB_API_KEY ? "imgbb" : "local");
 
-async function subirACloudinary(buffer, mime, carpeta) {
+export async function subirACloudinary(buffer, mime, carpeta) {
   const { CLOUDINARY_CLOUD_NAME: nube, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
   const folder = `optica2020/${carpeta}`;
   const timestamp = Math.floor(Date.now() / 1000);
@@ -32,6 +33,18 @@ async function subirACloudinary(buffer, mime, carpeta) {
   if (!r.ok || !j.secure_url) throw new HttpError(502, `No se pudo subir la imagen al hosting${j?.error?.message ? `: ${j.error.message}` : ""}`);
   // f_auto y q_auto: la imagen se sirve ya comprimida y en el formato más liviano para cada navegador.
   return j.secure_url.replace("/upload/", "/upload/f_auto,q_auto,w_1400,c_limit/");
+}
+
+// ImgBB: API oficial y gratuita. La clave viaja en el cuerpo para que no quede en registros de direcciones.
+export async function subirAImgbb(buffer, nombre) {
+  const form = new FormData();
+  form.append("key", process.env.IMGBB_API_KEY);
+  form.append("image", buffer.toString("base64"));
+  if (nombre) form.append("name", nombre);
+  const r = await fetch("https://api.imgbb.com/1/upload", { method: "POST", body: form, signal: AbortSignal.timeout(20000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.data?.url) throw new HttpError(502, `No se pudo subir la imagen al hosting${j?.error?.message ? `: ${j.error.message}` : ""}`);
+  return j.data.url;
 }
 
 // Subida de imágenes: solo JPG, PNG o WebP, hasta 3 MB (el navegador ya las reduce antes de enviarlas).
@@ -55,6 +68,9 @@ export function subidaImagen(carpeta) {
       const mime = tipoReal(req.file.buffer);
       if (!mime) throw new HttpError(400, "El archivo no es una imagen válida");
       if (hostingImagenes() === "cloudinary") req.file.url = await subirACloudinary(req.file.buffer, mime, carpeta);
+      else if (hostingImagenes() === "imgbb") req.file.url = await subirAImgbb(req.file.buffer);
+      // Las imágenes no se guardan en este equipo (IMAGENES_LOCAL=1 solo lo usan las pruebas).
+      else if (process.env.IMAGENES_LOCAL !== "1") throw new HttpError(503, "Falta activar el alojamiento de imágenes (npm run imagenes). Mientras tanto, pega el enlace de una imagen ya subida.");
       else {
         const dir = resolve(UPLOADS, carpeta);
         mkdirSync(dir, { recursive: true });

@@ -27,6 +27,11 @@ export function errorHandler(err, req, res, next) {
   }
   if (err.code === "23505") return res.status(409).json({ error: { message: "Ya existe un registro con esos datos" } });
   if (err.code === "23503") return res.status(409).json({ error: { message: "Ese registro está relacionado con otros y no se puede modificar así" } });
+  // Sin base de datos no se guardó nada: hay que decirlo con claridad.
+  if (["ECONNREFUSED", "ECONNRESET", "ETIMEDOUT", "57P01", "57P03", "53300"].includes(err.code) || /Connection terminated|timeout exceeded when trying to connect/i.test(err.message ?? "")) {
+    console.error("PostgreSQL no disponible:", err.message);
+    return res.status(503).json({ error: { message: "No hay conexión con la base de datos. No se guardó ningún cambio; inténtalo de nuevo en un momento." } });
+  }
   console.error(err);
   res.status(500).json({ error: { message: env.isProd ? "Error interno del servidor" : err.message } });
 }

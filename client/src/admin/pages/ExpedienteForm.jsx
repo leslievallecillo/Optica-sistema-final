@@ -19,7 +19,8 @@ export default function ExpedienteForm() {
   const nav = useNavigate(); const toast = useToast();
   const [sp] = useSearchParams();
   const cat = useApi("/admin/catalogos");
-  const exp = useApi(editando ? `/admin/expedientes/${id}` : null);
+  const copiar = !editando && sp.get("copiar");
+  const exp = useApi(editando || copiar ? `/admin/expedientes/${id ?? copiar}` : null);
   const cliQ = useApi(!editando && sp.get("clienteId") ? `/admin/clientes/${sp.get("clienteId")}` : null);
 
   const [modo, setModo] = useState("nuevo");   // cliente: nuevo | existente
@@ -38,7 +39,7 @@ export default function ExpedienteForm() {
     setModo("existente"); setCliente({ id: e.clienteId, nombre: e.cliente, documento: e.clienteCedula });
     const mismo = e.beneficiario === e.cliente;
     setBenef({ mismo, nombre: mismo ? "" : e.beneficiario, cedula: mismo ? "" : (e.beneficiarioCedula ?? ""), parentesco: e.parentesco ?? "" });
-    setFecha(e.fechaExamen); setOd(str(e.od)); setOi(str(e.oi)); setTipoLente(e.tipoLente ?? ""); setMateriales(e.materiales ?? []);
+    setFecha(copiar ? todayISO() : e.fechaExamen); setOd(str(e.od)); setOi(str(e.oi)); setTipoLente(e.tipoLente ?? ""); setMateriales(e.materiales ?? []);
     setTratamientoId(e.tratamientoId ? String(e.tratamientoId) : ""); setObs(e.observaciones ?? ""); setCodigoAro(e.codigoAro ?? "");
     if (e.productoId) setMonturaSel({ id: e.productoId, modelo: e.monturaModelo, color: e.monturaColor, codigo: e.codigoAro });
   }, [exp.data]);
@@ -65,7 +66,7 @@ export default function ExpedienteForm() {
     };
     try {
       const r = await api(editando ? `/admin/expedientes/${id}` : "/admin/expedientes", { method: editando ? "PUT" : "POST", body });
-      toast(editando ? "Expediente actualizado" : `Expediente ${r.data.numero} creado`);
+      toast(editando ? "Expediente actualizado correctamente" : `Expediente ${r.data.numero} registrado correctamente`);
       nav(`/admin/expedientes/${editando ? id : r.data.id}`);
     } catch (x) { setErrs(erroresDe(x)); setMsg(x.message); setBusy(false); }
   }

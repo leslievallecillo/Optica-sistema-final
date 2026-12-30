@@ -3,7 +3,7 @@ import { z } from "zod";
 import { query } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { paginacion, metaPaginas, fechaISO, id } from "../../utils/http.js";
-import { permitir, auditar } from "../../middleware/auth.js";
+import { permitir } from "../../middleware/auth.js";
 import { textoLibreReq } from "../../utils/validar.js";
 
 // Ingresos, egresos y utilidad de la óptica. Todo sale de los cobros, compras y gastos ya registrados.
@@ -39,6 +39,40 @@ contabilidad.get("/resumen", asyncHandler(async (req, res) => {
   const egresos = r2(comprasMonto + totalGastos);
   res.json({ data: { desde, hasta, ingresos, egresos, compras: comprasMonto, gastos: totalGastos, utilidad: r2(ingresos - egresos),
     margen: ingresos ? r2(((ingresos - egresos) / ingresos) * 100) : 0, porCategoria: gastos.rows, serie: serie.rows.map((x) => ({ ...x, utilidad: r2(x.ingresos - x.compras - x.gastos) })) } });
+}));
+
+// Estadísticas del período: ventas, cobros, qué se vende, quién vende y cómo está el inventario.
+contabilidad.get("/estadisticas", asyncHandler(async (req, res) => {
+  const { desde, hasta } = rango.parse(req.query);
+  const a = [desde, hasta];
+  const V = "v.estado <> 'anulada' AND v.fecha BETWEEN $1 AND $2";
+  const [cobrosMes, saldoMes, ventas, cobros, egresos, meses, formas, productos, dias, inventario, entregas, saldo] = await Promise.all([
+    query(`SELECT to_char(fecha,'YYYY-MM') AS etiqueta, sum(monto)::float AS monto FROM pagos WHERE NOT anulado AND fecha BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1`, a),
+    query(`SELECT to_char(v.fecha,'YYYY-MM') AS etiqueta, sum(v.total - v.pagado)::float AS monto FROM ventas v WHERE ${V} GROUP BY 1 ORDER BY 1`, a),
+    query(`SELECT count(*)::int AS n, COALESCE(sum(v.total),0)::float AS monto, count(DISTINCT v.cliente_id)::int AS clientes FROM ventas v WHERE ${V}`, a),
+    query(`SELECT COALESCE(sum(monto),0)::float AS monto FROM pagos WHERE NOT anulado AND fecha BETWEEN $1 AND $2`, a),
+    query(`SELECT (SELECT COALESCE(sum(total),0) FROM compras WHERE estado = 'registrada' AND fecha BETWEEN $1 AND $2)::float AS compras,
+                  (SELECT COALESCE(sum(monto),0) FROM gastos WHERE NOT anulado AND fecha BETWEEN $1 AND $2)::float AS gastos`, a),
+    query(`SELECT to_char(v.fecha,'YYYY-MM') AS etiqueta, sum(v.total)::float AS monto, count(*)::int AS n FROM ventas v WHERE ${V} GROUP BY 1 ORDER BY 1`, a),
+    query(`SELECT COALESCE(t.nombre,'Sin forma de pago') AS etiqueta, sum(p.monto)::float AS monto, count(*)::int AS n FROM pagos p LEFT JOIN tipos_pago t ON t.id = p.tipo_pago_id
+           WHERE NOT p.anulado AND p.fecha BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 2 DESC`, a),
+    query(`SELECT CASE WHEN i.tipo = 'lente' THEN COALESCE(i.detalle->>'tipoLente', 'Lentes') ELSE pr.modelo END AS etiqueta, sum(i.subtotal)::float AS monto, sum(i.cantidad)::int AS n
+             FROM venta_items i JOIN ventas v ON v.id = i.venta_id LEFT JOIN productos pr ON pr.id = i.producto_id WHERE ${V} GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, a),
+    query(`SELECT extract(isodow FROM v.fecha)::int AS dia, sum(v.total)::float AS monto, count(*)::int AS n FROM ventas v WHERE ${V} GROUP BY 1 ORDER BY 1`, a),
+    query(`SELECT COALESCE(sum(stock * costo),0)::float AS costo, COALESCE(sum(stock * precio_venta),0)::float AS venta,
+                  count(*) FILTER (WHERE stock <= stock_minimo)::int AS bajos, count(*) FILTER (WHERE stock = 0)::int AS agotados FROM productos WHERE activo`),
+    query(`SELECT round(avg(o.fecha_entrega - v.fecha), 1)::float AS dias, count(*)::int AS n FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id JOIN ventas v ON v.id = i.venta_id
+           WHERE o.estado = 'entregado' AND o.fecha_entrega >= v.fecha AND o.fecha_entrega BETWEEN $1 AND $2`, a),
+    query(`SELECT COALESCE(sum(total - pagado),0)::float AS monto, count(*)::int AS n FROM ventas WHERE estado <> 'anulada' AND total > pagado`),
+  ]);
+  const v = ventas.rows[0], e = egresos.rows[0], cobrado = r2(cobros.rows[0].monto);
+  // Período anterior de la misma duración, para mostrar si se va mejor o peor.
+  const previo = (await query(`SELECT (SELECT COALESCE(sum(total),0) FROM ventas WHERE estado <> 'anulada' AND fecha >= $1::date - ($2::date - $1::date + 1) AND fecha < $1::date)::float AS vendido,
+                  (SELECT COALESCE(sum(monto),0) FROM pagos WHERE NOT anulado AND fecha >= $1::date - ($2::date - $1::date + 1) AND fecha < $1::date)::float AS cobrado,
+                  (SELECT count(*) FROM ventas WHERE estado <> 'anulada' AND fecha >= $1::date - ($2::date - $1::date + 1) AND fecha < $1::date)::int AS ventas`, a)).rows[0];
+  res.json({ data: { previo: { ...previo, ticket: previo.ventas ? r2(previo.vendido / previo.ventas) : 0 }, desde, hasta, vendido: r2(v.monto), ventas: v.n, clientes: v.clientes, ticket: v.n ? r2(v.monto / v.n) : 0, cobrado,
+    compras: r2(e.compras), gastos: r2(e.gastos), utilidad: r2(cobrado - e.compras - e.gastos), saldo: saldo.rows[0],
+    meses: meses.rows, cobrosMes: cobrosMes.rows, saldoMes: saldoMes.rows, formas: formas.rows, productos: productos.rows, dias: dias.rows, inventario: inventario.rows[0], entregas: entregas.rows[0] } });
 }));
 
 // Libro de movimientos: cobros (ingresos), compras y gastos (egresos).
@@ -92,7 +126,6 @@ contabilidad.post("/gastos", asyncHandler(async (req, res) => {
   if (d.fecha && d.fecha > hoy) throw new HttpError(400, "La fecha no puede ser futura");
   const r = await query("INSERT INTO gastos (fecha,categoria,concepto,monto,tipo_pago_id,usuario_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     [d.fecha ?? hoy, d.categoria, d.concepto, d.monto, d.tipoPagoId ?? null, req.user.id]);
-  await auditar(req, "crear", "gastos", r.rows[0].id, { monto: d.monto });
   res.status(201).json({ data: { id: r.rows[0].id } });
 }));
 
@@ -100,6 +133,5 @@ contabilidad.delete("/gastos/:id", asyncHandler(async (req, res) => {
   const gid = id.parse(req.params.id);
   const r = await query("UPDATE gastos SET anulado = true WHERE id = $1 AND NOT anulado", [gid]);
   if (!r.rowCount) throw new HttpError(404, "Gasto no encontrado");
-  await auditar(req, "anular", "gastos", gid);
   res.json({ data: { ok: true } });
 }));

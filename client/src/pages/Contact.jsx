@@ -13,7 +13,7 @@ export default function Contact() {
   const ruta = s?.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.address}, Nicaragua`)}` : "";
   return (
     <section className="page page--hero">
-      <PageHead titulo="Contacto" foto={FOTOS_OPTICA.fachada.src} alt={FOTOS_OPTICA.fachada.alt} pos={FOTOS_OPTICA.fachada.pos}
+      <PageHead titulo="Contacto" foto={FOTOS_OPTICA.tienda.src} alt={FOTOS_OPTICA.tienda.alt} pos={FOTOS_OPTICA.tienda.pos}
         acciones={<>{s?.whatsapp && <a className="btn btn--wa" href={waLink(s.whatsapp, "Hola, quisiera agendar una cita.")} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />Escribir por WhatsApp</a>}{ruta && <a className="btn btn--ghost" href={ruta} target="_blank" rel="noopener noreferrer"><Icon name="route" size={18} />Cómo llegar</a>}</>}>
         Pide una cita o resuelve tus dudas antes de venir. Te respondemos en horario de atención.
       </PageHead>
@@ -32,7 +32,7 @@ export default function Contact() {
           </div>
           <div className="contacto__lado">
             <div className="map">{mapa ? <iframe src={mapa} title="Mapa de la óptica" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : null}</div>
-            <figure className="contacto__foto"><img src={FOTOS_OPTICA.consultorio.src} alt={FOTOS_OPTICA.consultorio.alt} loading="lazy" decoding="async" style={{ objectPosition: FOTOS_OPTICA.consultorio.pos }} /><figcaption>Recepción de la óptica</figcaption></figure>
+            <figure className="contacto__foto"><img src={FOTOS_OPTICA.monturas.src} alt={FOTOS_OPTICA.monturas.alt} loading="lazy" decoding="async" style={{ objectPosition: FOTOS_OPTICA.monturas.pos }} /><figcaption>Monturas en exhibición</figcaption></figure>
           </div>
         </div>
       </div>

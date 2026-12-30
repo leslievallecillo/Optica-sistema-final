@@ -29,12 +29,14 @@ export const PERMISOS = {
   configuracion: ["administrador", "gerente"],
   reportes: ["administrador", "gerente"],
   contabilidad: ["administrador", "gerente"],
+  caja: ["administrador", "gerente", "vendedor"],
   usuarios: ["administrador"],
   auditoria: ["administrador"],
 };
 
 export function parseCookies(header = "") {
-  return Object.fromEntries(header.split(";").map((c) => c.trim().split("=").map(decodeURIComponent)).filter((p) => p[0]));
+  const leer = (v) => { try { return decodeURIComponent(v); } catch { return ""; } };
+  return Object.fromEntries(header.split(";").map((c) => c.trim().split("=").map(leer)).filter((p) => p[0]));
 }
 
 export function setSessionCookie(res, token) {
@@ -88,6 +90,7 @@ export const requireAuth = (req, res, next) => (req.user ? next() : next(sinSesi
 
 export const permitir = (modulo) => (req, res, next) => {
   if (!req.user) return next(sinSesion(req));
+  if (req.user.debeCambiarPassword) return next(new HttpError(403, "Antes de continuar debes cambiar tu contraseña"));
   if (!PERMISOS[modulo]?.includes(req.user.rol)) return next(new HttpError(403, "No tienes permiso para esta acción"));
   next();
 };

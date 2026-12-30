@@ -8,6 +8,12 @@
     "client"
   ],
   "scripts": {
+    "correo": "node scripts/configurar-correo.mjs",
+
+    "imagenes": "node scripts/configurar-imagenes.mjs",
+
+
+    "imagenes:subir": "node --env-file=.env scripts/subir-imagenes.mjs",
     "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w client\"",
     "dev:db": "node scripts/dev-postgres.mjs",
     "db:migrate": "npm run migrate -w server",

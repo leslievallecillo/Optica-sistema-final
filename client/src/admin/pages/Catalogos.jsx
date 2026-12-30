@@ -3,6 +3,8 @@ import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { Badge, Button, Empty, ErrorBox, Field, Modal, PageHead, Skeleton, erroresDe, useToast } from "../ui.jsx";
 import { maskTexto } from "../../lib/validar.js";
+import { Buscar, useFiltro } from "../Buscar.jsx";
+import { Acciones, useAccion } from "../Acciones.jsx";
 
 const TIPOS = {
   categorias: { titulo: "Categorías", sub: "Agrupan los productos del inventario y del catálogo web.", singular: "categoría", extra: true },
@@ -16,7 +18,7 @@ function Formulario({ cfg, tipo, item, onClose, onSaved }) {
   const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
   async function guardar(e) {
     e.preventDefault(); setBusy(true); setErr("");
-    try { await api(item ? `/admin/config/${tipo}/${item.id}` : `/admin/config/${tipo}`, { method: item ? "PUT" : "POST", body: { nombre, activo } }); toast("Guardado"); onSaved(); }
+    try { await api(item ? `/admin/config/${tipo}/${item.id}` : `/admin/config/${tipo}`, { method: item ? "PUT" : "POST", body: { nombre, activo } }); toast(item ? "Actualizado correctamente" : "Registrado correctamente"); onSaved(); }
     catch (x) { setErr(erroresDe(x).nombre ?? x.message); setBusy(false); }
   }
   return (
@@ -35,15 +37,20 @@ export default function Catalogos({ tipo }) {
   useTitle(cfg.titulo);
   const { data, error, loading, reload } = useApi(`/admin/config/${tipo}`);
   const [vista, setVista] = useState(null);
+  const fil = useFiltro(data, (d) => [d.nombre, d.activo ? "Activo" : "Inactivo"]);
+  const accion = useAccion(reload);
+  const activar = (d, activo) => accion(`/admin/config/${tipo}/${d.id}`, { metodo: "PUT", cuerpo: { nombre: d.nombre, activo },
+    ...(!activo && { pregunta: `¿Anular “${d.nombre}”?` }), hecho: activo ? "Activado correctamente" : "Anulado correctamente" });
   return (
     <>
       <PageHead title={cfg.titulo} sub={cfg.sub}><Button onClick={() => setVista({})}>Nueva {cfg.singular}</Button></PageHead>
       {error && <ErrorBox error={error} onRetry={reload} />}{loading && !data && <Skeleton />}
+      {data?.length > 0 && <div className="toolbar"><Buscar value={fil.texto} onChange={fil.setTexto} sugerencias={fil.sugerencias} /></div>}
       {data && (data.length === 0 ? <Empty title="Aún no hay registros" /> : (
         <table className="table"><thead><tr><th>Nombre</th>{cfg.extra && <th className="r">Productos</th>}<th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
-          <tbody>{data.map((d) => (
+          <tbody>{fil.visibles.map((d) => (
             <tr key={d.id}><td>{d.nombre}</td>{cfg.extra && <td className="r num">{d.productos}</td>}<td>{d.activo ? <Badge tone="ok">Activo</Badge> : <Badge tone="bad">Inactivo</Badge>}</td>
-              <td className="acts"><Button variant="ghost" onClick={() => setVista({ item: d })}>Editar</Button></td></tr>))}</tbody></table>))}
+              <td className="acts"><Acciones anulado={!d.activo} onEditar={() => setVista({ item: d })} onAnular={() => activar(d, false)} onActivar={() => activar(d, true)} /></td></tr>))}</tbody></table>))}
       {vista && <Formulario cfg={cfg} tipo={tipo} item={vista.item} onClose={() => setVista(null)} onSaved={() => { setVista(null); reload(); }} />}
     </>
   );

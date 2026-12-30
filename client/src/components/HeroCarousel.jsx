@@ -1,3 +1,4 @@
+import { nube } from "../lib/nube.js";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -8,7 +9,7 @@ const SLIDES = [
   { id: "negro", title: "El negro de siempre", text: "Líneas limpias que combinan con todo.", tono: "#e8e7e3" },
 ];
 
-const foto = (id) => `/img/lentes/${id}.webp`;
+const foto = (id) => nube(`/img/lentes/${id}.webp`);
 
 // Las monturas hacen fila: la siguiente avanza y crece, la actual cae y sale, y el fondo cambia de tono.
 export default function HeroCarousel() {

@@ -15,7 +15,7 @@ export default function Perfil() {
   const setV = (k) => (v) => setD((s) => ({ ...s, [k]: v }));
   async function guardar(e) {
     e.preventDefault(); setBusy(true); setErrs({}); setMsg("");
-    try { await api("/auth/perfil", { method: "PUT", body: { nombres: d.nombres, apellidos: d.apellidos, email: d.email } }); setUser({ ...user, nombres: d.nombres, apellidos: d.apellidos, email: d.email }); toast("Perfil actualizado"); }
+    try { await api("/auth/perfil", { method: "PUT", body: { nombres: d.nombres, apellidos: d.apellidos, email: d.email } }); setUser({ ...user, nombres: d.nombres, apellidos: d.apellidos, email: d.email }); toast("Perfil actualizado correctamente"); }
     catch (x) { setErrs(erroresDe(x)); setMsg(x.message); }
     setBusy(false);
   }

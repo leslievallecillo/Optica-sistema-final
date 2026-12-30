@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
-import { money, prettyModel } from "../../lib/format.js";
+import { money, prettyModel, todayISO } from "../../lib/format.js";
 import { Button, Empty, Field, PageHead, Typeahead, useToast } from "../ui.jsx";
 import { maskTexto } from "../../lib/validar.js";
+import Historial from "../Historial.jsx";
 
 const redondeo = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -17,10 +18,12 @@ export default function NuevaVenta() {
   const [lineas, setLineas] = useState([]);     // {key, tipo, ...}
   const [adelanto, setAdelanto] = useState(""); const [recibido, setRecibido] = useState("");
   const [tipoPagoId, setTipoPagoId] = useState(""); const [docId, setDocId] = useState(""); const [nota, setNota] = useState("");
+  const [fechaEntrega, setFechaEntrega] = useState("");
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [cot, setCot] = useState(null);   // cotización que se está convirtiendo en venta
 
   const elegirCliente = useCallback(async (c, auto = true) => {
-    setCliente(c); setLineas([]); setAdelanto(""); setRecibido("");
+    setCliente(c); setLineas((l) => (sp.get("cotizacion") ? l.filter((x) => x.tipo === "producto") : [])); setAdelanto(""); setRecibido("");
     const r = await api(`/admin/ventas/clientes/${c.id}/expedientes`).catch(() => ({ data: [] }));
     setExamenes(r.data);
     if (auto && r.data[0]) importar(r.data[0], true);   // trae lo que lleva el cliente según su expediente más reciente
@@ -34,6 +37,23 @@ export default function NuevaVenta() {
       const ex = lista.find((x) => String(x.expedienteId) === sp.get("expedienteId")); if (ex) importar(ex, true);
     }).catch(() => {});
   }, []); // eslint-disable-line
+  // Desde una cotización (?cotizacion=): trae cliente, productos y el precio ofrecido.
+  useEffect(() => {
+    const qid = sp.get("cotizacion"); if (!qid) return;
+    api(`/admin/cotizaciones/${qid}`).then(async ({ data: q }) => {
+      if (q.estado !== "vigente") { toast(`La cotización ${q.numero} ya no está vigente`, "bad"); return; }
+      setCot(q);
+      let lista = [];
+      if (q.clienteId) {
+        const r = await api(`/admin/clientes/${q.clienteId}`);
+        lista = await elegirCliente({ id: r.data.id, nombre: r.data.nombre, esAfiliada: r.data.esAfiliada, descuentoCorporativo: r.data.descuentoCorporativo }, false);
+      }
+      for (const i of q.items) {
+        if (i.tipo === "lente") { const ex = lista.find((x) => x.expedienteId === i.expedienteId); if (ex) importar({ ...ex, precio: i.precio }, false); }
+        else { const p = (await api(`/admin/inventario/productos/${i.productoId}`).catch(() => null))?.data; if (p && p.stock > 0) agregarProducto({ ...p, precioVenta: i.precio }, i.cantidad); }
+      }
+    }).catch((x) => toast(x.message, "bad"));
+  }, []); // eslint-disable-line
   useEffect(() => { if (cat.data && !tipoPagoId) { setTipoPagoId(String(cat.data.tiposPago[0]?.id ?? "")); setDocId(String(cat.data.tiposDocumento[0]?.id ?? "")); } }, [cat.data]); // eslint-disable-line
 
   const buscarClientes = useCallback((q) => api(`/admin/clientes/buscar?q=${encodeURIComponent(q)}`).then((r) => r.data), []);
@@ -46,20 +66,21 @@ export default function NuevaVenta() {
       if (p && p.stock > 0) agregarProducto(p);
     }
   }
-  function agregarProducto(p) {
+  function agregarProducto(p, cantidad = 1) {
     setLineas((l) => l.some((x) => x.productoId === p.id) ? l : [...l, { key: `p${p.id}`, tipo: "producto", productoId: p.id, descripcion: `${prettyModel(p.modelo)}${p.color ? `, ${p.color}` : ""} (${p.codigo})`,
-      precio: p.precioVenta ?? "", fijo: p.precioVenta != null, cantidad: 1, stock: p.stock }]);
+      precio: p.precioVenta ?? "", fijo: p.precioVenta != null, cantidad, stock: p.stock }]);
   }
   const cambiar = (key, patch) => setLineas((l) => l.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const quitar = (key) => setLineas((l) => l.filter((x) => x.key !== key));
 
   const t = useMemo(() => {
     const subtotal = redondeo(lineas.reduce((s, l) => s + (Number(l.precio) || 0) * l.cantidad, 0));
-    const descuento = cliente?.esAfiliada ? redondeo((subtotal * (cliente.descuentoCorporativo || 0)) / 100) : 0;
+    const pct = Math.max(cliente?.esAfiliada ? cliente.descuentoCorporativo || 0 : 0, cot?.descuentoPct ?? 0);
+    const descuento = redondeo((subtotal * pct) / 100);
     const total = redondeo(subtotal - descuento);
     const adel = Math.min(Math.max(Number(adelanto) || 0, 0), total);
     return { subtotal, descuento, total, adel, restante: redondeo(total - adel) };
-  }, [lineas, cliente, adelanto]);
+  }, [lineas, cliente, adelanto, cot]);
   const esEfectivo = cat.data?.tiposPago.find((p) => String(p.id) === tipoPagoId)?.nombre?.toLowerCase().includes("efectivo");
   const vuelto = esEfectivo && recibido !== "" ? redondeo(Number(recibido) - t.adel) : 0;
   const estadoPago = t.total <= 0 ? "" : t.adel >= t.total ? "Pagada completa" : t.adel > 0 ? "Pago parcial" : "Pendiente de pago";
@@ -75,15 +96,18 @@ export default function NuevaVenta() {
     setBusy(true);
     try {
       const r = await api("/admin/ventas", { method: "POST", body: {
-        clienteId: cliente.id, tipoDocumentoId: docId ? Number(docId) : null, tipoPagoId: tipoPagoId ? Number(tipoPagoId) : null, adelanto: t.adel, recibido: esEfectivo && recibido !== "" && t.adel > 0 ? Number(recibido) : null, nota,
+        clienteId: cliente.id, tipoDocumentoId: docId ? Number(docId) : null, tipoPagoId: tipoPagoId ? Number(tipoPagoId) : null, adelanto: t.adel, recibido: esEfectivo && recibido !== "" && t.adel > 0 ? Number(recibido) : null, nota, cotizacionId: cot?.id ?? null, fechaEntrega: lineas.some((l) => l.tipo === "lente") && fechaEntrega ? fechaEntrega : null,
         items: lineas.map((l) => l.tipo === "lente" ? { tipo: "lente", expedienteId: l.expedienteId } : { tipo: "producto", productoId: l.productoId, cantidad: l.cantidad, precioUnitario: l.fijo ? undefined : Number(l.precio) }) } });
-      toast(`Venta ${r.data.numero} registrada`); nav(`/admin/ventas/${r.data.id}`);
+      toast(`Venta ${r.data.numero} registrada correctamente`); nav(`/admin/ventas/${r.data.id}`);
     } catch (x) { setMsg(x.message); setBusy(false); }
   }
 
   return (
     <>
       <PageHead title="Nueva venta" sub="Busque al cliente, importe su examen y agregue productos." />
+      {cot && <p className="notice notice--ok" role="status">Venta desde la cotización {cot.numero} para {cot.cliente}: se respetan sus precios y su descuento.
+        {!cot.clienteId && " Busque o registre al cliente."}
+        {cot.items.some((i) => i.tipo === "lente") && !lineas.some((l) => l.tipo === "lente") && " Para el lente hace falta su expediente: créelo o impórtelo abajo."}</p>}
       <div className="venta">
         <div className="venta__main">
           <section className="panel"><h2>Cliente</h2>
@@ -106,6 +130,10 @@ export default function NuevaVenta() {
               })}</ul>)}
           </section>}
 
+          {cliente && <section className="panel"><h2>Pedidos anteriores</h2>
+            <details key={cliente.id}><summary>Ver lo que {cliente.nombre} pidió antes</summary><Historial clienteId={cliente.id} /></details>
+          </section>}
+
           <section className="panel"><h2>Productos</h2>
             <Typeahead label="Agregar producto" placeholder="Modelo, color o código" fetcher={buscarProductos} minChars={1}
               render={(p) => <><strong>{prettyModel(p.modelo)}</strong> <small>{p.codigo}, stock {p.stock}, {p.precioVenta != null ? money(p.precioVenta) : "sin precio"}</small></>} onSelect={agregarProducto} />
@@ -126,7 +154,7 @@ export default function NuevaVenta() {
           <h2>Resumen</h2>
           <dl className="totals">
             <div><dt>Subtotal</dt><dd className="num">{money(t.subtotal)}</dd></div>
-            {t.descuento > 0 && <div><dt>Descuento corporativo</dt><dd className="num">- {money(t.descuento)}</dd></div>}
+            {t.descuento > 0 && <div><dt>Descuento</dt><dd className="num">- {money(t.descuento)}</dd></div>}
             <div className="totals__total"><dt>Total</dt><dd className="num">{money(t.total)}</dd></div>
           </dl>
           <div className="adelanto">
@@ -142,6 +170,7 @@ export default function NuevaVenta() {
             <Field label="Efectivo recibido" hint="Opcional. Calcula el vuelto."><input type="number" inputMode="decimal" min="0" step="0.01" value={recibido} onChange={(e) => setRecibido(e.target.value)} /></Field>
             {recibido !== "" && <p className={`vuelto ${vuelto < 0 ? "vuelto--bad" : ""}`} role="status">{vuelto < 0 ? `Faltan ${money(-vuelto)}` : `Vuelto: ${money(vuelto)}`}</p>}
           </>}
+          {lineas.some((l) => l.tipo === "lente") && <Field label="Entrega prometida" hint="Opcional. Avisa si los lentes se atrasan."><input type="date" min={todayISO()} value={fechaEntrega} onChange={(e) => setFechaEntrega(e.target.value)} /></Field>}
           <Field label="Documento"><select value={docId} onChange={(e) => setDocId(e.target.value)}>{cat.data?.tiposDocumento.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Field>
           <Field label="Nota"><input value={nota} onChange={(e) => setNota(maskTexto(e.target.value))} maxLength={300} /></Field>
           {msg && <p className="field__error" role="alert">{msg}</p>}

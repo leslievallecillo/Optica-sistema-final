@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import PageHead from "../components/PageHead.jsx";
-import Galeria, { FOTOS_OPTICA } from "../components/Galeria.jsx";
+import { FOTOS_OPTICA } from "../components/Galeria.jsx";
 import { useApi, useTitle } from "../lib/hooks.js";
 import { useNegocio } from "../lib/store.js";
 import { Loading, ErrorNote } from "../components/State.jsx";
@@ -9,10 +9,10 @@ import { waLink } from "../components/Icons.jsx";
 // Foto de la óptica según el servicio; si no coincide ninguna palabra, se reparten en orden.
 function fotoDe(s, i) {
   const t = `${s.slug} ${s.name}`.toLowerCase();
-  if (/exam|vista|visual/.test(t)) return FOTOS_OPTICA.ojo;
+  if (/exam|vista|visual/.test(t)) return FOTOS_OPTICA.caja;
   if (/garant/.test(t)) return FOTOS_OPTICA.monturas;
-  if (/repar|ajuste/.test(t)) return FOTOS_OPTICA.caja;
-  return [FOTOS_OPTICA.ojo, FOTOS_OPTICA.monturas, FOTOS_OPTICA.caja][i % 3];
+  if (/repar|ajuste/.test(t)) return FOTOS_OPTICA.tienda;
+  return [FOTOS_OPTICA.caja, FOTOS_OPTICA.monturas, FOTOS_OPTICA.tienda][i % 3];
 }
 
 const PASOS = [
@@ -28,7 +28,7 @@ export default function Services() {
   const { data, error, loading } = useApi("/services");
   return (
     <section className="page page--hero">
-      <PageHead titulo="Servicios" foto={FOTOS_OPTICA.consultorio.src} alt={FOTOS_OPTICA.consultorio.alt} pos={FOTOS_OPTICA.consultorio.pos}
+      <PageHead titulo="Servicios" foto={FOTOS_OPTICA.monturas.src} alt={FOTOS_OPTICA.monturas.alt} pos={FOTOS_OPTICA.monturas.pos}
         acciones={<><Link to="/contacto" className="btn">Agendar examen</Link>{n?.whatsapp && <a className="btn btn--ghost" href={waLink(n.whatsapp, "Hola, quisiera información sobre sus servicios.")} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}</>}>
         Del examen visual a la entrega de tus lentes, con la misma atención en cada paso.
       </PageHead>
@@ -65,8 +65,6 @@ export default function Services() {
           </ol>
         </div>
       </section>
-
-      <Galeria texto="Fotos de nuestro local en Managua." />
     </section>
   );
 }

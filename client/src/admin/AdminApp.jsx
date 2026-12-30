@@ -3,7 +3,7 @@ import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import "../styles/admin.css";
 import { AuthProvider, CambiarPassword, Login, Recuperar, Restablecer, useAuth } from "./Auth.jsx";
-import Icon from "./Icon.jsx";
+import Icon, { iconoDe } from "./Icon.jsx";
 import Logo from "../components/Logo.jsx";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import { Skeleton, ToastProvider } from "./ui.jsx";
@@ -19,7 +19,7 @@ const Ventas = page(() => import("./pages/Ventas.jsx"));
 const NuevaVenta = page(() => import("./pages/NuevaVenta.jsx"));
 const VentaDetalle = page(() => import("./pages/VentaDetalle.jsx"));
 const Imprimir = page(() => import("./pages/Imprimir.jsx"));
-const Contabilidad = page(() => import("./pages/Contabilidad.jsx"));
+const Estadisticas = page(() => import("./pages/Estadisticas.jsx"));
 const Entregas = page(() => import("./pages/Entregas.jsx"));
 const Inventario = page(() => import("./pages/Inventario.jsx"));
 const Compras = page(() => import("./pages/Compras.jsx"));
@@ -30,13 +30,17 @@ const Catalogos = page(() => import("./pages/Catalogos.jsx"));
 const Empresa = page(() => import("./pages/Empresa.jsx"));
 const CatalogoWeb = page(() => import("./pages/CatalogoWeb.jsx"));
 const Perfil = page(() => import("./pages/Perfil.jsx"));
-const Ayuda = page(() => import("./pages/Ayuda.jsx"));
+const Caja = page(() => import("./pages/Caja.jsx"));
+const Cotizador = page(() => import("./pages/Cotizador.jsx"));
+const Tienda = page(() => import("./pages/Tienda.jsx"));
+const Cotizaciones = page(() => import("./pages/Cotizaciones.jsx"));
+const CotizacionDetalle = page(() => import("./pages/CotizacionDetalle.jsx"));
 
 // Mismos grupos del sistema anterior; cada enlace solo aparece si el rol tiene el módulo.
 const MENU = [
   { to: "/admin", label: "Inicio", modulo: "inicio", end: true, icon: "home" },
-  { label: "Clientes", icon: "users", hijos: [
-    { to: "/admin/clientes", label: "Clientes", modulo: "clientes", end: true },
+  { label: "Cliente particular", icon: "users", hijos: [
+    { to: "/admin/clientes", label: "Cliente particular", modulo: "clientes", end: true },
     { to: "/admin/clientes/nuevo-expediente", label: "Nuevo expediente", modulo: "expedientes" },
     { to: "/admin/expedientes", label: "Expedientes", modulo: "expedientes" },
     { to: "/admin/citas", label: "Citas", modulo: "citas" },
@@ -44,6 +48,7 @@ const MENU = [
   { label: "Ventas", icon: "cart", hijos: [
     { to: "/admin/ventas", label: "Historial de ventas", modulo: "ventas", end: true },
     { to: "/admin/ventas/nueva", label: "Nueva venta", modulo: "ventas" },
+    { to: "/admin/cotizaciones", label: "Cotizaciones", modulo: "ventas" },
     { to: "/admin/entregas", label: "Entregas", modulo: "entregas" },
     { to: "/admin/garantias", label: "Garantías", modulo: "entregas" },
     { to: "/admin/reclamos", label: "Reclamos", modulo: "entregas" },
@@ -58,7 +63,8 @@ const MENU = [
     { to: "/admin/inventario/categorias", label: "Categorías", modulo: "configuracion" },
     { to: "/admin/inventario/kardex", label: "Kardex", modulo: "reportes" },
   ] },
-  { to: "/admin/contabilidad", label: "Ingresos y egresos", modulo: "contabilidad", icon: "chart" },
+  { to: "/admin/caja", label: "Cuadre de caja", modulo: "caja", icon: "cash" },
+  { to: "/admin/estadisticas", label: "Estadísticas", modulo: "contabilidad", icon: "chart" },
   { label: "Reportes", icon: "doc", hijos: [
     { to: "/admin/reportes/ventas", label: "Ventas", modulo: "reportes" },
     { to: "/admin/reportes/compras", label: "Compras", modulo: "reportes" },
@@ -69,6 +75,7 @@ const MENU = [
     { to: "/admin/config/empresa", label: "Datos de la empresa", modulo: "configuracion" },
     { to: "/admin/config/tipos-documento", label: "Tipos de documento", modulo: "configuracion" },
     { to: "/admin/config/tipos-pago", label: "Tipos de pago", modulo: "configuracion" },
+    { to: "/admin/config/tienda", label: "Personalizar tienda", modulo: "configuracion" },
     { to: "/admin/config/catalogo-web", label: "Catálogo web", modulo: "configuracion" },
     { to: "/admin/consultas", label: "Mensajes del sitio", modulo: "consultas" },
   ] },
@@ -79,19 +86,31 @@ const MENU = [
   ] },
 ];
 
-function Grupo({ item }) {
-  const { pathname } = useLocation();
-  const activo = item.hijos.some((h) => pathname === h.to || (!h.end && pathname.startsWith(`${h.to}/`)));
-  const [abierto, setAbierto] = useState(activo);
-  useEffect(() => { if (activo) setAbierto(true); }, [activo]);
+// Sección fija de la barra lateral: título y sus pantallas.
+function Seccion({ titulo, enlaces }) {
   return (
-    <li>
-      <button type="button" className={`side__group ${activo ? "is-active" : ""}`} aria-expanded={abierto} onClick={() => setAbierto((a) => !a)}>
-        <span className="side__label"><Icon name={item.icon} />{item.label}</span>
-        <span className={`side__chev ${abierto ? "is-open" : ""}`}><Icon name="chevron" size={16} /></span>
-      </button>
-      {abierto && <ul className="side__sub">{item.hijos.map((h) => <li key={h.to}><NavLink to={h.to} end={h.end}>{h.label}</NavLink></li>)}</ul>}
+    <li className="side__sec">
+      <p className="side__title">{titulo}</p>
+      <ul>{enlaces.map((h) => <li key={h.to}><NavLink to={h.to} end={h.end}><span className="side__label"><Icon name={iconoDe(h.to)} />{h.label}</span></NavLink></li>)}</ul>
     </li>
+  );
+}
+
+// Buscador de pantallas: se escribe el nombre y se salta a ella.
+function Buscador({ items }) {
+  const nav = useNavigate();
+  const pantallas = items.flatMap((m) => (m.hijos ? m.hijos.map((h) => ({ ...h, nombre: h.label === m.label ? h.label : `${h.label} · ${m.label}` })) : [{ ...m, nombre: m.label }]));
+  const ir = (e, exacto) => {
+    const t = e.target.value.trim().toLowerCase(); if (!t) return;
+    const p = pantallas.find((x) => x.nombre.toLowerCase() === t) ?? (exacto ? null : pantallas.find((x) => x.nombre.toLowerCase().includes(t)));
+    if (p) { nav(p.to); e.target.value = ""; e.target.blur(); }
+  };
+  return (
+    <div className="buscador">
+      <Icon name="search" size={16} />
+      <input type="search" list="pantallas" aria-label="Ir a una pantalla" placeholder="Ir a…" onChange={(e) => ir(e, true)} onKeyDown={(e) => e.key === "Enter" && ir(e)} />
+      <datalist id="pantallas">{pantallas.map((p) => <option key={p.to} value={p.nombre} />)}</datalist>
+    </div>
   );
 }
 
@@ -99,6 +118,10 @@ function Shell() {
   const { user, logout, tiene } = useAuth();
   const [menu, setMenu] = useState(false);
   const [pass, setPass] = useState(false);
+  const [angosta, setAngosta] = useState(() => localStorage.getItem("optica:barra-oculta") === "1");
+  useEffect(() => { localStorage.setItem("optica:barra-oculta", angosta ? "1" : "0"); }, [angosta]);
+  const [oculto, setOculto] = useState(() => localStorage.getItem("optica:ocultar-montos") === "1");
+  useEffect(() => { localStorage.setItem("optica:ocultar-montos", oculto ? "1" : "0"); }, [oculto]);
   const { pathname } = useLocation();
   const nav = useNavigate();
   useEffect(() => setMenu(false), [pathname]);
@@ -112,11 +135,12 @@ function Shell() {
     .filter((m) => (m.hijos ? m.hijos.length : tiene(m.modulo)));
   const iniciales = `${user.nombres[0] ?? ""}${user.apellidos[0] ?? ""}`;
   return (
-    <div className="shell">
+    <div className={`shell ${oculto ? "montos-ocultos" : ""} ${angosta ? "sin-barra" : ""}`}>
       <a className="skip" href="#contenido">Saltar al contenido</a>
       <header className="topbar">
         <button type="button" className="topbar__menu" aria-expanded={menu} aria-controls="lateral" aria-label="Menú" onClick={() => setMenu((m) => !m)}><Icon name={menu ? "x" : "menu"} size={22} /></button>
-        <span className="topbar__title">Sistema de gestión</span>
+        <button type="button" className="abtn abtn--ghost btn-ico topbar__panel" aria-pressed={angosta} aria-label={angosta ? "Mostrar menú lateral" : "Ocultar menú lateral"} title={angosta ? "Mostrar menú" : "Ocultar menú"} onClick={() => setAngosta((v) => !v)}><Icon name="panel" /></button>
+        <Buscador items={items} />
         <div className="quick">
           {tiene("expedientes") && <Link to="/admin/clientes/nuevo-expediente" className="abtn abtn--ghost"><Icon name="plus" size={16} />Nuevo expediente</Link>}
           {tiene("ventas") && <Link to="/admin/ventas/nueva" className="abtn abtn--primary"><Icon name="plus" size={16} />Nueva venta</Link>}
@@ -126,21 +150,22 @@ function Shell() {
             {user.avatarUrl ? <img src={user.avatarUrl} alt="" className="avatar" /> : <span className="avatar avatar--txt">{iniciales}</span>}
             <span className="who__txt"><strong>{user.nombres} {user.apellidos}</strong><small>{user.rol === "gerente" ? "Administrador financiero" : user.rol}</small></span>
           </button>
+          <button type="button" className="abtn abtn--ghost btn-ico" aria-pressed={oculto} onClick={() => setOculto((v) => !v)} aria-label={oculto ? "Ver montos" : "Ocultar montos"} title={oculto ? "Ver montos" : "Ocultar montos (cuando hay un cliente mirando)"}><Icon name={oculto ? "eyeOff" : "eye"} /></button>
           <ThemeToggle />
-          <button type="button" className="abtn abtn--ghost" onClick={() => setPass(true)}>Contraseña</button>
-          <button type="button" className="abtn abtn--ghost" onClick={() => logout()}><Icon name="out" size={16} />Salir</button>
+          <button type="button" className="abtn abtn--ghost btn-ico" onClick={() => setPass(true)} aria-label="Cambiar contraseña" title="Cambiar contraseña"><Icon name="key" /></button>
+          <button type="button" className="abtn abtn--ghost btn-ico" onClick={() => logout()} aria-label="Salir" title="Cerrar sesión"><Icon name="out" /></button>
         </div>
       </header>
       <nav id="lateral" className="side" data-open={menu} aria-label="Sistema">
         <div className="side__brand"><Logo size={44} /><span>Óptica 2020</span></div>
         <ul className="side__list">
-          {items.map((m) => (m.hijos ? <Grupo key={m.label} item={m} /> : (
-            <li key={m.to}><NavLink to={m.to} end={m.end} className="side__single"><span className="side__label"><Icon name={m.icon} />{m.label}</span></NavLink></li>)))}
+          <Seccion titulo="Principal" enlaces={items.filter((m) => !m.hijos)} />
+          {items.filter((m) => m.hijos).map((m) => <Seccion key={m.label} titulo={m.label} enlaces={m.hijos} />)}
         </ul>
-        <div className="side__foot"><NavLink to="/admin/ayuda">Cómo se usa el sistema</NavLink><a className="side__site" href="/" target="_blank" rel="noopener noreferrer">Ver sitio público</a></div>
+        <div className="side__foot"><a className="side__site" href="/" target="_blank" rel="noopener noreferrer">Ver sitio público</a></div>
       </nav>
       <main id="contenido" className="content">
-        <ErrorBoundary resetKey={pathname} home="/admin"><Suspense fallback={<Skeleton />}><Outlet /></Suspense></ErrorBoundary>
+        <ErrorBoundary resetKey={pathname} home="/admin"><Suspense fallback={<Skeleton />}>{!user.debeCambiarPassword && <Outlet />}</Suspense></ErrorBoundary>
       </main>
       {(pass || user.debeCambiarPassword) && <CambiarPassword forzado={user.debeCambiarPassword} onClose={() => setPass(false)} />}
     </div>
@@ -164,7 +189,6 @@ export default function AdminApp() {
           <Route element={<Shell />}>
             <Route index element={<Inicio />} />
             <Route path="perfil" element={<Perfil />} />
-            <Route path="ayuda" element={<Ayuda />} />
             <Route path="dashboard" element={g("dashboard", <Dashboard />)} />
             <Route path="clientes" element={g("clientes", <Clientes />)} />
             <Route path="clientes/nuevo-expediente" element={g("expedientes", <ExpedienteForm />)} />
@@ -176,7 +200,12 @@ export default function AdminApp() {
             <Route path="ventas/nueva" element={g("ventas", <NuevaVenta />)} />
             <Route path="ventas/:id" element={g("ventas", <VentaDetalle />)} />
             <Route path="ventas/:id/imprimir" element={g("ventas", <Imprimir />)} />
-            <Route path="contabilidad" element={g("contabilidad", <Contabilidad />)} />
+            <Route path="cotizaciones" element={g("ventas", <Cotizaciones />)} />
+            <Route path="cotizaciones/nueva" element={g("ventas", <Cotizador />)} />
+            <Route path="cotizaciones/:id/editar" element={g("ventas", <Cotizador />)} />
+            <Route path="cotizaciones/:id" element={g("ventas", <CotizacionDetalle />)} />
+            <Route path="caja" element={g("caja", <Caja />)} />
+            <Route path="estadisticas" element={g("contabilidad", <Estadisticas />)} />
             <Route path="entregas" element={g("entregas", <Entregas vista="entregas" />)} />
             <Route path="garantias" element={g("entregas", <Entregas vista="garantias" />)} />
             <Route path="reclamos" element={g("entregas", <Entregas vista="reclamos" />)} />
@@ -190,6 +219,7 @@ export default function AdminApp() {
             <Route path="config/empresa" element={g("configuracion", <Empresa />)} />
             <Route path="config/tipos-documento" element={g("configuracion", <Catalogos tipo="tipos-documento" />)} />
             <Route path="config/tipos-pago" element={g("configuracion", <Catalogos tipo="tipos-pago" />)} />
+            <Route path="config/tienda" element={g("configuracion", <Tienda />)} />
             <Route path="config/catalogo-web" element={g("configuracion", <CatalogoWeb />)} />
             <Route path="consultas" element={g("consultas", <Sistema vista="consultas" />)} />
             <Route path="usuarios" element={g("usuarios", <Sistema vista="usuarios" />)} />

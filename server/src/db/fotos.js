@@ -24,7 +24,7 @@ export function fotoPara(p) {
   const color = t(p.color), forma = t(p.forma), mat = t(p.material);
   const n = p.id;
   if (p.categoria === "estuches") return `${D}p16683295.jpg`;
-  if (p.categoria === "spray-de-limpieza") return `${D}p5201928.jpg`;
+  if (p.categoria === "spray-de-limpieza") return null;
   if (p.categoria !== "aros") return null;
   const metal = mat === "metal";
   if (forma.includes("aviador")) return de(G.aviador, n);

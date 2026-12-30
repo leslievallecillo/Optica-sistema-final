@@ -3,8 +3,11 @@ import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { fmtDate, prettyModel } from "../../lib/format.js";
 import { Button, ErrorBox, EstadoBadge, PageHead, Skeleton, useToast } from "../ui.jsx";
+import { confirmar } from "../Alertas.jsx";
 
 const CAMPOS = [["esf", "ESF"], ["cil", "CIL"], ["eje", "EJE"], ["add", "ADD"], ["prisma", "PRISMA"], ["av", "AV"], ["dp", "DP"], ["alt", "ALT"]];
+
+import { avisoVendido } from "../Acciones.jsx";
 
 export default function ExpedienteDetalle() {
   const { id } = useParams(); const nav = useNavigate(); const toast = useToast();
@@ -13,18 +16,19 @@ export default function ExpedienteDetalle() {
   if (loading) return <Skeleton />;
   if (error) return <ErrorBox error={error} />;
   async function anular() {
-    if (!window.confirm("¿Anular este expediente? Esta acción no se puede deshacer.")) return;
-    try { await api(`/admin/expedientes/${id}`, { method: "DELETE" }); toast("Expediente anulado"); nav("/admin/expedientes"); } catch (x) { toast(x.message, "bad"); }
+    if (!(await confirmar(e.estado === "vendido" ? avisoVendido("anular", e.numero) : `¿Anular el expediente ${e.numero}?`))) return;
+    try { await api(`/admin/expedientes/${id}`, { method: "DELETE" }); toast("Expediente anulado correctamente"); nav("/admin/expedientes"); } catch (x) { toast(x.message, "bad"); }
   }
   const v = (x) => (x == null || x === "" ? "" : x);
   return (
     <>
       <PageHead title={e.numero} sub={`Examen del ${fmtDate(e.fechaExamen)}`}>
         <EstadoBadge estado={e.estado} />
-        {e.estado === "abierto" && <>
-          <Link className="abtn abtn--primary" to={`/admin/ventas/nueva?clienteId=${e.clienteId}&expedienteId=${e.id}`}>Vender</Link>
-          <Link className="abtn abtn--ghost" to={`/admin/expedientes/${e.id}/editar`}>Editar</Link>
-          <Button variant="ghost" onClick={anular}>Anular</Button>
+        {e.estado === "anulado" && <Button variant="success-soft" onClick={async () => { try { await api(`/admin/expedientes/${id}/activar`, { method: "POST", body: {} }); toast("Expediente activado"); nav("/admin/expedientes"); } catch (x) { toast(x.message, "bad"); } }}>Activar</Button>}
+        {e.estado === "abierto" && <Link className="abtn abtn--primary" to={`/admin/ventas/nueva?clienteId=${e.clienteId}&expedienteId=${e.id}`}>Vender</Link>}
+        {e.estado !== "anulado" && <>
+          <Button variant="ghost" onClick={async () => { if (e.estado !== "vendido" || await confirmar(avisoVendido("editar", e.numero))) nav(`/admin/expedientes/${e.id}/editar`); }}>Editar</Button>
+          <Button variant="danger-soft" onClick={anular}>Anular</Button>
         </>}
       </PageHead>
       <div className="cols-2">

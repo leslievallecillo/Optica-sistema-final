@@ -10,5 +10,6 @@ export const env = {
   clientOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
   databaseUrl: required("DATABASE_URL", "postgresql://optica:optica2020@localhost:5433/optica2020"),
   databaseSsl: process.env.DATABASE_SSL === "true",
+  googleClientId: (process.env.GOOGLE_CLIENT_ID ?? "").trim(),
 };
 env.isProd = env.nodeEnv === "production";

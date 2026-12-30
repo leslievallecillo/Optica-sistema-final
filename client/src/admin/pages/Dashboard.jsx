@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { money, prettyModel } from "../../lib/format.js";
-import { ErrorBox, Field, PageHead, Skeleton } from "../ui.jsx";
+import { ErrorBox, Field, PageHead, Skeleton, KpiIcon, Dona } from "../ui.jsx";
 
 const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const mesCorto = (m) => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`;
@@ -51,12 +51,12 @@ export default function Dashboard({ embebido = false }) {
       {loading && !d && <Skeleton />}
       {d && <>
         <dl className="kpis">
-          <div><dt>Ventas del mes</dt><dd className="num">{money(d.ventasMes)}</dd></div>
-          <div><dt>Compras del mes</dt><dd className="num">{money(d.comprasMes)}</dd></div>
-          <div><dt>Por cobrar</dt><dd className="num">{money(d.porCobrar)}</dd></div>
-          <div><dt>Valor del inventario</dt><dd className="num">{money(d.valorInventario)}</dd></div>
-          <div><dt>Lentes en proceso</dt><dd className="num">{d.lentesEnProceso}</dd></div>
-          <div className={d.bajoStock > 0 ? "is-warn" : ""}><dt>Stock bajo</dt><dd className="num">{d.bajoStock}{d.bajoStock > 0 && <Link to="/admin/inventario" className="kpis__go">Revisar</Link>}</dd></div>
+          <div><dt><KpiIcon name="cart" />Ventas del mes</dt><dd className="num">{money(d.ventasMes)}</dd></div>
+          <div><dt><KpiIcon name="bag" />Compras del mes</dt><dd className="num">{money(d.comprasMes)}</dd></div>
+          <div><dt><KpiIcon name="cash" />Por cobrar</dt><dd className="num">{money(d.porCobrar)}</dd></div>
+          <div><dt><KpiIcon name="box" />Valor del inventario</dt><dd className="num">{money(d.valorInventario)}</dd></div>
+          <div><dt><KpiIcon name="eye" />Lentes en proceso</dt><dd className="num">{d.lentesEnProceso}</dd></div>
+          <div className={d.bajoStock > 0 ? "is-warn" : ""}><dt><KpiIcon name="tag" />Stock bajo</dt><dd className="num">{d.bajoStock}{d.bajoStock > 0 && <Link to="/admin/inventario" className="kpis__go">Revisar</Link>}</dd></div>
         </dl>
         <section className="panel"><h2>Ventas y compras por mes</h2>
           <ul className="legend"><li><span className="sw sw--v" /> Ventas {money(tot.v)}</li><li><span className="sw sw--c" /> Compras {money(tot.c)}</li></ul>
@@ -67,13 +67,11 @@ export default function Dashboard({ embebido = false }) {
         <div className="cols-2">
           <section className="panel"><h2>Más vendidos (90 días)</h2>
             {d.topProductos.length === 0 ? <p className="muted">Aún no hay ventas de productos.</p> : (
-              <table className="table"><thead><tr><th>Producto</th><th className="r">Unidades</th><th className="r">Monto</th></tr></thead>
-                <tbody>{d.topProductos.map((p) => <tr key={p.modelo}><td>{prettyModel(p.modelo)}</td><td className="r num">{p.unidades}</td><td className="r num">{money(p.monto)}</td></tr>)}</tbody></table>)}
+              <ul className="barras">{d.topProductos.map((p) => <li key={p.modelo}><span>{prettyModel(p.modelo)}<small>{p.unidades} {p.unidades === 1 ? "unidad" : "unidades"}</small></span><strong className="num">{money(p.monto)}</strong>
+                <i style={{ width: `${(p.monto / d.topProductos[0].monto) * 100}%` }} aria-hidden="true" /></li>)}</ul>)}
           </section>
           <section className="panel"><h2>Ingresos por tipo (90 días)</h2>
-            {d.porTipo.length === 0 ? <p className="muted">Sin datos todavía.</p> : (
-              <table className="table"><thead><tr><th>Tipo</th><th className="r">Monto</th></tr></thead>
-                <tbody>{d.porTipo.map((t) => <tr key={t.tipo}><td>{t.tipo === "lente" ? "Lentes" : "Productos"}</td><td className="r num">{money(t.monto)}</td></tr>)}</tbody></table>)}
+            <Dona filas={d.porTipo.map((t) => ({ etiqueta: t.tipo === "lente" ? "Lentes" : "Productos", monto: t.monto }))} />
           </section>
         </div>
       </>}

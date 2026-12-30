@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
-import { query } from "../../db/pool.js";
+import { query, tx } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { id } from "../../utils/http.js";
 import { nombreEmpresa, rucNI, telefonoNI, correoValido, direccion, textoLibre, textoLibreReq, comoTexto } from "../../utils/validar.js";
-import { permitir, auditar } from "../../middleware/auth.js";
+import { permitir } from "../../middleware/auth.js";
 import { subidaImagen, hostingImagenes } from "../../utils/upload.js";
+import { tiendaSchema, leerTienda } from "../../utils/tienda.js";
 
 // Configuración del negocio: datos de la empresa, catálogos simples y catálogo web.
 export const config = Router();
@@ -32,9 +33,10 @@ const empresaSchema = z.object({
 });
 config.put("/empresa", asyncHandler(async (req, res) => {
   const d = empresaSchema.parse(req.body);
-  for (const [k, v] of Object.entries(d))
-    await query(`INSERT INTO configuracion (clave, valor) VALUES ($1,$2) ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor`, [EMPRESA[k], v]);
-  await auditar(req, "editar", "empresa", null);
+  await tx(async (c) => {
+    for (const [k, v] of Object.entries(d))
+      await c.query(`INSERT INTO configuracion (clave, valor) VALUES ($1,$2) ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor`, [EMPRESA[k], v]);
+  });
   res.json({ data: { ok: true } });
 }));
 const logo = subidaImagen("empresa");
@@ -42,7 +44,6 @@ config.post("/empresa/logo", logo.single("imagen"), asyncHandler(async (req, res
   if (!req.file) throw new HttpError(400, "Selecciona una imagen");
   const url = req.file.url;
   await query(`INSERT INTO configuracion (clave, valor) VALUES ('logo_url',$1) ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor`, [url]);
-  await auditar(req, "logo", "empresa", null);
   res.json({ data: { logoUrl: url } });
 }));
 
@@ -51,20 +52,17 @@ config.post("/empresa/imagen/:cual", logo.single("imagen"), asyncHandler(async (
   if (!clave) throw new HttpError(404, "Imagen desconocida");
   if (!req.file) throw new HttpError(400, "Selecciona una imagen");
   await query(`INSERT INTO configuracion (clave, valor) VALUES ($1,$2) ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor`, [clave, req.file.url]);
-  await auditar(req, "imagen_" + req.params.cual, "empresa", null);
   res.json({ data: { url: req.file.url } });
 }));
 config.delete("/empresa/imagen/:cual", asyncHandler(async (req, res) => {
   const clave = IMAGENES[req.params.cual];
   if (!clave) throw new HttpError(404, "Imagen desconocida");
   await query("DELETE FROM configuracion WHERE clave = $1", [clave]);
-  await auditar(req, "imagen_restaurar_" + req.params.cual, "empresa", null);
   res.json({ data: { ok: true } });
 }));
 
 config.delete("/empresa/logo", asyncHandler(async (req, res) => {
   await query("DELETE FROM configuracion WHERE clave = 'logo_url'");
-  await auditar(req, "logo_restaurar", "empresa", null);
   res.json({ data: { ok: true } });
 }));
 
@@ -82,7 +80,6 @@ function catalogoSimple(ruta, tabla, entidad, extraCols = "") {
       const r = tabla === "categorias_producto"
         ? await query("INSERT INTO categorias_producto (slug, nombre, orden) VALUES ($1,$2,(SELECT COALESCE(max(orden),0)+1 FROM categorias_producto)) RETURNING id", [slug, nombre])
         : await query(`INSERT INTO ${tabla} (nombre) VALUES ($1) RETURNING id`, [nombre]);
-      await auditar(req, "crear", entidad, r.rows[0].id);
       res.status(201).json({ data: { id: r.rows[0].id } });
     } catch (e) { if (e.code === "23505") throw new HttpError(409, "Ya existe uno con ese nombre"); throw e; }
   }));
@@ -92,13 +89,28 @@ function catalogoSimple(ruta, tabla, entidad, extraCols = "") {
       const r = await query(`UPDATE ${tabla} SET nombre = $1, activo = $2 WHERE id = $3`, [d.nombre, d.activo, id.parse(req.params.id)]);
       if (!r.rowCount) throw new HttpError(404, "No encontrado");
     } catch (e) { if (e.code === "23505") throw new HttpError(409, "Ya existe uno con ese nombre"); throw e; }
-    await auditar(req, "editar", entidad, req.params.id, { activo: d.activo });
     res.json({ data: { ok: true } });
   }));
 }
 catalogoSimple("categorias", "categorias_producto", "categorias", `, slug, (SELECT count(*)::int FROM productos p WHERE p.categoria_id = categorias_producto.id) AS productos`);
 catalogoSimple("tipos-pago", "tipos_pago", "tipos_pago");
 catalogoSimple("tipos-documento", "tipos_documento", "tipos_documento");
+
+// ── Personalizar tienda: apariencia del sitio público ──
+config.get("/tienda", asyncHandler(async (req, res) => {
+  const { rows } = await query("SELECT valor FROM configuracion WHERE clave = 'tienda'");
+  res.json({ data: leerTienda(rows[0]?.valor) });
+}));
+config.put("/tienda", asyncHandler(async (req, res) => {
+  const d = tiendaSchema.parse(req.body);
+  await query(`INSERT INTO configuracion (clave, valor, descripcion) VALUES ('tienda',$1,'Apariencia del sitio público') ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor`, [JSON.stringify(d)]);
+  res.json({ data: d });
+}));
+const imgTienda = subidaImagen("tienda");
+config.post("/tienda/imagen", imgTienda.single("imagen"), asyncHandler(async (req, res) => {
+  if (!req.file) throw new HttpError(400, "Selecciona una imagen");
+  res.json({ data: { imagenUrl: req.file.url } });
+}));
 
 // ── Catálogo web ──
 const itemSchema = z.object({
@@ -114,19 +126,16 @@ config.get("/catalogo-web", asyncHandler(async (req, res) => {
 config.post("/catalogo-web", asyncHandler(async (req, res) => {
   const d = itemSchema.parse(req.body);
   const r = await query("INSERT INTO catalogo_web (seccion,titulo,descripcion,precio,etiqueta,orden,activo) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [d.seccion, d.titulo, d.descripcion, d.precio, d.etiqueta, d.orden, d.activo]);
-  await auditar(req, "crear", "catalogo_web", r.rows[0].id);
   res.status(201).json({ data: { id: r.rows[0].id } });
 }));
 config.put("/catalogo-web/:id", asyncHandler(async (req, res) => {
   const d = itemSchema.parse(req.body);
   const r = await query("UPDATE catalogo_web SET seccion=$1,titulo=$2,descripcion=$3,precio=$4,etiqueta=$5,orden=$6,activo=$7 WHERE id=$8", [d.seccion, d.titulo, d.descripcion, d.precio, d.etiqueta, d.orden, d.activo, id.parse(req.params.id)]);
   if (!r.rowCount) throw new HttpError(404, "No encontrado");
-  await auditar(req, "editar", "catalogo_web", req.params.id);
   res.json({ data: { ok: true } });
 }));
 config.delete("/catalogo-web/:id", asyncHandler(async (req, res) => {
   await query("DELETE FROM catalogo_web WHERE id = $1", [id.parse(req.params.id)]);
-  await auditar(req, "eliminar", "catalogo_web", req.params.id);
   res.json({ data: { ok: true } });
 }));
 const imgWeb = subidaImagen("catalogo");

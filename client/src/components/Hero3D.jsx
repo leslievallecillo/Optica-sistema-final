@@ -3,13 +3,13 @@ import { Link } from "react-router-dom";
 
 // Cada estilo tiene su color; los cuatro comparten luz y saturación para que convivan (OKLCH).
 const SLIDES = [
-  { id: "carey", nombre: "Carey", titulo: "Calidez que combina con todo", texto: "Acetato con vetas de carey, redondo y liviano para el día a día.", fondo: "oklch(0.5 0.06 155)",
+  { id: "carey", nombre: "Carey", titulo: "Tu mirada, tu estilo", texto: "Examen de la vista, monturas y lentes en un mismo lugar.", fondo: "oklch(0.5 0.06 155)",
     modelo: { forma: "redonda", a: 1.08, b: 0.98, grosor: 0.17, puente: 0.42, material: "carey", color: "#7a3d10", lente: "#e6efe9", opacidad: 0.14 } },
-  { id: "gato", nombre: "Cat eye", titulo: "Una mirada con carácter", texto: "Puntas que suben hacia la sien y levantan el rostro.", fondo: "oklch(0.535 0.12 38)",
+  { id: "gato", nombre: "Cat eye", titulo: "Ve cada detalle", texto: "Lentes preparados con la medida exacta de tu examen.", fondo: "oklch(0.535 0.12 38)",
     modelo: { forma: "gato", a: 1.14, b: 0.82, grosor: 0.18, puente: 0.38, material: "acetato", color: "#4d0a1d", lente: "#ffe3da", opacidad: 0.16 } },
-  { id: "aviador", nombre: "Aviador", titulo: "Ligero, clásico y dorado", texto: "Metal delgado con doble puente. Casi no se siente puesto.", fondo: "oklch(0.48 0.075 250)",
+  { id: "aviador", nombre: "Aviador", titulo: "Hechos para tu día a día", texto: "Monofocales, bifocales y progresivos para leer, trabajar y manejar.", fondo: "oklch(0.48 0.075 250)",
     modelo: { forma: "aviador", a: 1.13, b: 0.92, grosor: 0.055, puente: 0.4, material: "metal", color: "#e7b95a", lente: "#9fb4d4", opacidad: 0.32 } },
-  { id: "recta", nombre: "Rectangular", titulo: "El negro que nunca falla", texto: "Líneas rectas y firmes que van con cualquier ocasión.", fondo: "oklch(0.54 0.085 62)",
+  { id: "recta", nombre: "Rectangular", titulo: "Sigue tus lentes desde casa", texto: "Con el número de tu recibo sabes cuándo pasar a retirarlos.", fondo: "oklch(0.54 0.085 62)",
     modelo: { forma: "recta", a: 1.14, b: 0.74, grosor: 0.19, puente: 0.38, material: "acetato", color: "#0c0c0e", lente: "#fff1dc", opacidad: 0.14 } },
 ];
 

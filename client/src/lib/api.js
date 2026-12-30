@@ -6,7 +6,23 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = "GET", body, signal, form, latido = false } = {}) {
+const enCurso = new Map();   // operaciones que modifican datos y aún no respondieron
+export const EVENTO_OCUPADO = "optica:ocupado";
+const avisar = () => window.dispatchEvent(new CustomEvent(EVENTO_OCUPADO, { detail: enCurso.size }));
+
+// Una operación idéntica que ya está en camino no se vuelve a enviar: se devuelve la misma respuesta.
+export function api(path, opciones = {}) {
+  const { method = "GET", body, form } = opciones;
+  if (method === "GET") return pedir(path, opciones);
+  const clave = form ?? `${method} ${path} ${JSON.stringify(body ?? null)}`;
+  if (!enCurso.has(clave)) {
+    enCurso.set(clave, pedir(path, opciones).finally(() => { enCurso.delete(clave); avisar(); }));
+    avisar();
+  }
+  return enCurso.get(clave);
+}
+
+async function pedir(path, { method = "GET", body, signal, form, latido = false } = {}) {
   let res;
   const headers = {};
   if (method !== "GET") headers["X-Requested-With"] = "optica";   // defensa CSRF (la exige el servidor)

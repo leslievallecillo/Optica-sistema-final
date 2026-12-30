@@ -11,7 +11,7 @@
     "fotos": "node --env-file-if-exists=../.env src/db/fotos.js",
     "admin:reset": "node --env-file-if-exists=../.env src/db/set-admin.js",
     "reset": "node --env-file-if-exists=../.env src/db/reset.js",
-    "test": "node --test",
+    "test": "node --env-file-if-exists=../.env --test --test-concurrency=1",
     "demo": "node --env-file-if-exists=../.env src/db/demo.js"
   },
   "engines": {

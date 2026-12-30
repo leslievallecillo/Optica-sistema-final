@@ -25,18 +25,19 @@ let snap = { items, abierto, aviso, cuenta: items.reduce((s, i) => s + i.qty, 0)
 export const cart = {
   agregar(p, qty = 1) {
     const cant = Math.min(MAX_CANT, Math.max(1, Math.floor(qty)));
-    const ya = items.find((i) => i.slug === p.slug);
+    const key = p.key ?? p.slug;   // la misma montura con otro lente es otra línea
+    const ya = items.find((i) => (i.key ?? i.slug) === key);
     if (ya) items = items.map((i) => (i === ya ? { ...i, qty: Math.min(MAX_CANT, i.qty + cant), price: p.price ?? i.price } : i));
-    else if (items.length < MAX_LINEAS) items = [...items, { slug: p.slug, name: p.name, price: p.price ?? null, imageUrl: p.imageUrl ?? null, qty: cant }];
+    else if (items.length < MAX_LINEAS) items = [...items, { key, slug: p.slug, name: p.name, extra: p.extra ?? "", price: p.price ?? null, imageUrl: p.imageUrl ?? null, qty: cant }];
     else return;
     aviso = { id: Date.now(), name: p.name, imageUrl: p.imageUrl ?? null };
     emitir();
   },
-  cambiar(slug, qty) {
-    items = qty < 1 ? items.filter((i) => i.slug !== slug) : items.map((i) => (i.slug === slug ? { ...i, qty: Math.min(MAX_CANT, Math.floor(qty)) } : i));
+  cambiar(key, qty) {
+    items = qty < 1 ? items.filter((i) => (i.key ?? i.slug) !== key) : items.map((i) => ((i.key ?? i.slug) === key ? { ...i, qty: Math.min(MAX_CANT, Math.floor(qty)) } : i));
     emitir();
   },
-  quitar(slug) { items = items.filter((i) => i.slug !== slug); emitir(); },
+  quitar(key) { items = items.filter((i) => (i.key ?? i.slug) !== key); emitir(); },
   vaciar() { items = []; emitir(); },
   abrir(v = true) { abierto = v; if (v) aviso = null; emitir(); },
   cerrarAviso() { aviso = null; emitir(); },

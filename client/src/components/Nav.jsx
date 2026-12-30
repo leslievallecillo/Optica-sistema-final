@@ -47,6 +47,7 @@ export default function Nav() {
               <ul>
                 <li><NavLink to="/" end>Inicio</NavLink></li>
                 <li><NavLink to="/catalogo">Catálogo</NavLink></li>
+                <li><NavLink to="/pedido">Mi pedido</NavLink></li>
                 <li><NavLink to="/servicios">Servicios</NavLink></li>
                 <li><NavLink to="/promociones">Promociones</NavLink></li>
                 <li><NavLink to="/contacto">Contacto</NavLink></li>
@@ -60,6 +61,7 @@ export default function Nav() {
             </button>
             <ThemeToggle className="iconbtn" />
             <Link to="/contacto" className="btn btn--sm bar__cta">Agendar cita</Link>
+            <Link to="/admin" className="iconbtn" title="Acceso del personal" aria-label="Acceso del personal (iniciar sesión)"><Icon name="user" /></Link>
             <button className="iconbtn bar__burger" type="button" aria-expanded={open} aria-controls="menu" onClick={() => setOpen((o) => !o)}>
               <Icon name={open ? "close" : "menu"} size={24} /><span className="visually-hidden">{open ? "Cerrar menú" : "Abrir menú"}</span>
             </button>

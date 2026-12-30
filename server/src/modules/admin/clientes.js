@@ -1,10 +1,11 @@
+import { hoy } from "../../utils/fechas.js";
 import { Router } from "express";
 import { z } from "zod";
 import { query, tx } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { normalizar, likePattern } from "../../utils/text.js";
 import { paginacion, metaPaginas, textoOpc, id } from "../../utils/http.js";
-import { permitir, auditar } from "../../middleware/auth.js";
+import { permitir } from "../../middleware/auth.js";
 import { cedulaNI, telefonoNI, correoValido, nombreOpc, nombreEmpresa, direccion, rucNI, textoLibre, opcional } from "../../utils/validar.js";
 
 export const clientes = Router();
@@ -86,8 +87,8 @@ export async function crearExpedienteInicial(client, clienteId, nombre, cedula, 
 
 clientes.get("/", asyncHandler(async (req, res) => {
   const p = paginacion(req.query);
-  const { q, tipo } = z.object({ q: z.string().trim().max(80).optional(), tipo: z.enum(["natural", "juridico"]).optional() }).parse(req.query);
-  const where = ["activo"]; const args = [];
+  const { q, tipo } = z.object({ q: z.string().trim().max(80).optional(), tipo: z.enum(["natural", "juridico"]).optional(), anulados: z.enum(["1"]).optional() }).parse(req.query);
+  const where = [req.query.anulados === "1" ? "NOT activo" : "activo"]; const args = [];
   if (q) { args.push(likePattern(q)); where.push(`busqueda LIKE $${args.length}`); }
   if (tipo) { args.push(tipo); where.push(`tipo = $${args.length}`); }
   const w = where.join(" AND ");
@@ -107,6 +108,20 @@ clientes.get("/buscar", asyncHandler(async (req, res) => {
             (es_afiliada OR EXISTS (SELECT 1 FROM clientes e WHERE e.id = clientes.empresa_id AND e.es_afiliada)) AS "esAfiliada", tipo,
             (SELECT COALESCE(e.razon_social, e.nombre_completo) FROM clientes e WHERE e.id = clientes.empresa_id) AS empresa
      FROM clientes WHERE activo AND busqueda LIKE $1 ${req.query.tipo === "juridico" ? "AND tipo = 'juridico'" : ""} ORDER BY nombre_completo, razon_social LIMIT 10`, [likePattern(q)]);
+  res.json({ data: rows });
+}));
+
+// Historial de pedidos: cada expediente con su lente, sus medidas y la venta en que se compró.
+clientes.get("/:id/historial", asyncHandler(async (req, res) => {
+  const { rows } = await query(
+    `SELECT e.id, e.numero, e.beneficiario_nombre AS beneficiario, e.fecha_examen AS "fechaExamen", e.estado, tl.nombre AS "tipoLente",
+            e.materiales, t.nombre AS tratamiento, e.codigo_aro AS montura,
+            concat_ws('  ', 'Esf ' || e.od_esf, 'Cil ' || e.od_cil, 'Eje ' || e.od_eje, 'Add ' || e.od_add, 'DP ' || e.od_dp) AS od,
+            concat_ws('  ', 'Esf ' || e.oi_esf, 'Cil ' || e.oi_cil, 'Eje ' || e.oi_eje, 'Add ' || e.oi_add, 'DP ' || e.oi_dp) AS oi,
+            (SELECT json_build_object('id', v.id, 'numero', v.numero, 'fecha', v.fecha, 'precio', i.subtotal::float)
+               FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE i.expediente_id = e.id AND v.estado <> 'anulada' ORDER BY v.fecha DESC, v.id DESC LIMIT 1) AS venta
+     FROM expedientes e LEFT JOIN tipos_lente tl ON tl.codigo = e.tipo_lente LEFT JOIN tratamientos t ON t.id = e.tratamiento_id
+     WHERE e.cliente_id = $1 AND e.estado <> 'anulado' ORDER BY e.fecha_examen DESC, e.id DESC LIMIT 30`, [id.parse(req.params.id)]);
   res.json({ data: rows });
 }));
 
@@ -141,7 +156,6 @@ clientes.post("/", asyncHandler(async (req, res) => {
       await verificarUnicos(client, d);
       const { rows } = await client.query(INSERT, params(d));
       const expediente = d.tipo === "natural" ? await crearExpedienteInicial(client, rows[0].id, d.nombreCompleto, d.cedula, req.user) : null;
-      await auditar(req, "crear", "clientes", rows[0].id, expediente ? { expediente: expediente.numero } : null, client);
       return { id: rows[0].id, expedienteId: expediente?.id ?? null, expediente: expediente?.numero ?? null };
     });
     res.status(201).json({ data: out });
@@ -153,20 +167,63 @@ clientes.put("/:id", asyncHandler(async (req, res) => {
   const d = clienteSchema.parse(req.body);
   if (d.empresaId === cid) throw new HttpError(400, "Una persona no puede pertenecer a sí misma");
   await validarEmpresa(d.tipo === "natural" ? d.empresaId : null);
+  if (!(await query("SELECT 1 FROM clientes WHERE id = $1 AND activo", [cid])).rowCount) throw new HttpError(404, "Cliente no encontrado");
   await verificarUnicos({ query }, d, cid);
   try {
     const { rowCount } = await query(
       `UPDATE clientes SET tipo=$1,nombre_completo=$2,cedula=$3,razon_social=$4,ruc=$5,giro_negocio=$6,representante_legal=$7,
         es_afiliada=$8,descuento_corporativo=$9,direccion=$10,telefono=$11,correo=$12,busqueda=$13,empresa_id=$14,actualizado_en=now() WHERE id=$15`, [...params(d), cid]);
     if (!rowCount) throw new HttpError(404, "Cliente no encontrado");
-    await auditar(req, "editar", "clientes", cid);
     res.json({ data: { id: cid } });
   } catch (e) { await conflictoDuplicado(e); }
 }));
 
+const VENDIDO = "EXISTS (SELECT 1 FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE i.expediente_id = expedientes.id AND v.estado <> 'anulada')";
+
+// Todo lo que el negocio debe saber antes de anular a un cliente.
+async function impacto(db, cid) {
+  const [ventas, expedientes, citas] = await Promise.all([
+    db.query(`SELECT v.id, v.numero, v.fecha, v.total::float, (v.total - v.pagado)::float AS saldo,
+        (SELECT count(*)::int FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id WHERE i.venta_id = v.id AND o.estado NOT IN ('entregado','cancelado')) AS "sinEntregar"
+      FROM ventas v WHERE v.cliente_id = $1 AND v.estado <> 'anulada' ORDER BY v.fecha DESC, v.id DESC`, [cid]),
+    db.query("SELECT id, numero FROM expedientes WHERE cliente_id = $1 AND estado <> 'anulado' ORDER BY id DESC", [cid]),
+    db.query("SELECT id, fecha, to_char(hora, 'HH24:MI') AS hora FROM citas WHERE cliente_id = $1 AND estado IN ('programada','confirmada') AND fecha >= $2 ORDER BY fecha, hora", [cid, hoy()]),
+  ]);
+  return { ventas: ventas.rows, expedientes: expedientes.rows, citas: citas.rows };
+}
+const puedeConVentas = (rol) => ["administrador", "gerente"].includes(rol);
+
+clientes.get("/:id/impacto", asyncHandler(async (req, res) => {
+  const cid = id.parse(req.params.id);
+  const d = await impacto({ query }, cid);
+  res.json({ data: { ...d, permitido: d.ventas.length === 0 || puedeConVentas(req.user.rol) } });
+}));
+
+// Baja lógica: se anulan sus expedientes y citas pendientes. Las ventas no se tocan: se anulan desde Ventas.
 clientes.delete("/:id", asyncHandler(async (req, res) => {
   const cid = id.parse(req.params.id);
-  await query("UPDATE clientes SET activo = false WHERE id = $1", [cid]);   // baja lógica: se conserva el historial
-  await auditar(req, "desactivar", "clientes", cid);
+  await tx(async (db) => {
+    const r = await db.query("UPDATE clientes SET activo = false WHERE id = $1 AND activo", [cid]);
+    if (!r.rowCount) throw new HttpError(404, "Cliente no encontrado");
+    const d = await impacto(db, cid);
+    if (d.ventas.length && !puedeConVentas(req.user.rol)) throw new HttpError(403, "Este cliente tiene ventas: solo un administrador o gerente puede anularlo");
+    await db.query("UPDATE expedientes SET estado = 'anulado', anulado_con_cliente = true WHERE cliente_id = $1 AND estado <> 'anulado'", [cid]);
+    await db.query("UPDATE citas SET estado = 'cancelada' WHERE cliente_id = $1 AND estado IN ('programada','confirmada') AND fecha >= $2", [cid, hoy()]);
+  });
+  res.json({ data: { ok: true } });
+}));
+
+clientes.post("/:id/activar", asyncHandler(async (req, res) => {
+  const cid = id.parse(req.params.id);
+  await tx(async (db) => {
+    const r = await db.query("UPDATE clientes SET activo = true WHERE id = $1 AND NOT activo", [cid]).catch((e) => {
+      if (e.code === "23505") throw new HttpError(409, "No se puede activar: otro cliente activo ya usa esa cédula, RUC, teléfono o correo");
+      throw e;
+    });
+    if (!r.rowCount) throw new HttpError(404, "Cliente no encontrado");
+    // vuelven los expedientes que se anularon con él; las citas canceladas se agendan de nuevo
+    await db.query(`UPDATE expedientes SET estado = CASE WHEN ${VENDIDO} THEN 'vendido' ELSE 'abierto' END, anulado_con_cliente = false
+      WHERE cliente_id = $1 AND anulado_con_cliente AND estado = 'anulado'`, [cid]);
+  });
   res.json({ data: { ok: true } });
 }));

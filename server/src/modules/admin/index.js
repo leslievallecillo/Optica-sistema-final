@@ -10,7 +10,11 @@ import { citas } from "./citas.js";
 import { config } from "./config.js";
 import { reportes } from "./reportes.js";
 import { contabilidad } from "./contabilidad.js";
+import { caja } from "./caja.js";
+import { cotizaciones } from "./cotizaciones.js";
 import { sistema } from "./sistema.js";
+import { exportar } from "./exportar.js";
+import { correos } from "./correos.js";
 
 // Todo lo administrativo exige sesión y la cabecera anti-CSRF; cada módulo valida además el rol.
 export const admin = Router();
@@ -24,5 +28,9 @@ admin.use("/entregas", entregas);
 admin.use("/citas", citas);
 admin.use("/config", config);
 admin.use("/reportes", reportes);
+admin.use("/exportar", exportar);
+admin.use("/correos", correos);
 admin.use("/contabilidad", contabilidad);
+admin.use("/caja", caja);
+admin.use("/cotizaciones", cotizaciones);
 admin.use("/", sistema);

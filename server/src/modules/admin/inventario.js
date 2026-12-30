@@ -4,8 +4,8 @@ import { query, tx } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { normalizar, likePattern } from "../../utils/text.js";
 import { paginacion, metaPaginas, id } from "../../utils/http.js";
-import { codigoProducto, textoLibre, textoLibreReq, textoReq, comoTexto } from "../../utils/validar.js";
-import { permitir, auditar } from "../../middleware/auth.js";
+import { codigoProducto, textoLibre, textoLibreReq, comoTexto } from "../../utils/validar.js";
+import { permitir } from "../../middleware/auth.js";
 import { subidaImagen } from "../../utils/upload.js";
 
 
@@ -15,10 +15,11 @@ const editar = permitir("inventario_editar");
 
 const COLS = `p.id, p.codigo, p.modelo, c.slug AS "categoriaSlug", c.nombre AS categoria, p.color, p.material, p.forma, p.genero,
   p.descripcion, p.costo::float, p.precio_venta::float AS "precioVenta", p.stock, p.stock_minimo AS "stockMinimo",
-  p.imagen_url AS "imagenUrl", p.publicado, p.activo`;
+  p.imagen_url AS "imagenUrl", p.publicado, p.activo, p.codigo_aro AS "codigoAro"`;
 
 const productoSchema = z.object({
-  codigo: textoReq(codigoProducto, "Escribe el código"),
+  codigo: codigoProducto,      // vacío al crear: se asigna solo, siguiendo la secuencia de su categoría
+  codigoAro: codigoProducto,   // el que trae el lente de fábrica (opcional)
   modelo: textoLibreReq(120, "El modelo"),
   categoria: z.string().trim().min(1),
   color: textoLibre(40, "El color"), material: textoLibre(40, "El material"), forma: textoLibre(40, "La forma"),
@@ -69,22 +70,59 @@ inventario.get("/productos/:id", asyncHandler(async (req, res) => {
   res.json({ data: rows[0] });
 }));
 
+// Alta de un producto que llega en una compra: entra con existencias en 0 y la compra las suma.
+export const productoNuevoSchema = productoSchema.pick({ codigo: true, codigoAro: true, modelo: true, categoria: true, color: true, precioVenta: true });
+// Siguiente código de la categoría: mismo prefijo que sus productos (AR-056) o sus dos primeras letras.
+export async function siguienteCodigo(db, categoria) {
+  const cat = (await db.query("SELECT id, slug FROM categorias_producto WHERE slug = $1", [categoria])).rows[0];
+  if (!cat) throw new HttpError(400, "Categoría no válida");
+  const usado = (await db.query(`SELECT substring(codigo from '^([A-Z]+)-[0-9]+$') AS p FROM productos WHERE categoria_id = $1 AND codigo ~ '^[A-Z]+-[0-9]+$'
+    GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1`, [cat.id])).rows[0];
+  const prefijo = usado?.p ?? cat.slug.replace(/[^a-z]/g, "").slice(0, 2).toUpperCase();
+  const { n } = (await db.query(`SELECT COALESCE(max(substring(codigo from '[0-9]+$')::int), 0) + 1 AS n FROM productos WHERE codigo ~ ('^' || $1 || '-[0-9]{1,8}$')`, [prefijo])).rows[0];
+  return `${prefijo}-${String(n).padStart(3, "0")}`;
+}
+// Dos altas a la vez no deben recibir el mismo número.
+async function asignarCodigo(c, categoria) {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext('codigo-producto'))");
+  return siguienteCodigo(c, categoria);
+}
+inventario.get("/siguiente-codigo", asyncHandler(async (req, res) => {
+  res.json({ data: { codigo: await siguienteCodigo({ query }, String(req.query.categoria ?? "")) } });
+}));
+
+export async function crearProducto(c, d, costo) {
+  const cat = (await c.query("SELECT id FROM categorias_producto WHERE slug = $1", [d.categoria])).rows[0];
+  if (!cat) throw new HttpError(400, "Categoría no válida");
+  d.codigo ??= await asignarCodigo(c, d.categoria);
+  try {
+    return (await c.query(`INSERT INTO productos (codigo,modelo,categoria_id,color,costo,precio_venta,descripcion,busqueda,codigo_aro)
+      VALUES ($1,$2,$3,$4,$5,$6,'',$7,$8) RETURNING id`, [d.codigo, d.modelo, cat.id, d.color, costo, d.precioVenta, normalizar(d.codigo, d.modelo, d.color, d.codigoAro), d.codigoAro ?? null])).rows[0].id;
+  } catch (e) {
+    if (e.code === "23505") throw new HttpError(409, `Ya existe un producto con el código ${d.codigo}`);
+    throw e;
+  }
+}
+
 async function guardar(req, pid) {
   const d = productoSchema.parse(req.body);
   const cat = (await query("SELECT id FROM categorias_producto WHERE slug = $1", [d.categoria])).rows[0];
   if (!cat) throw new HttpError(400, "Categoría no válida");
-  const args = [d.codigo, d.modelo, cat.id, d.color, d.material, d.forma, d.genero, d.descripcion, d.costo, d.precioVenta, d.stockMinimo, d.publicado,
-    normalizar(d.codigo, d.modelo, d.color)];
   try {
-    if (pid) {
-      const r = await query(`UPDATE productos SET codigo=$1,modelo=$2,categoria_id=$3,color=$4,material=$5,forma=$6,genero=$7,descripcion=$8,costo=$9,
-        precio_venta=$10,stock_minimo=$11,publicado=$12,busqueda=$13,actualizado_en=now() WHERE id=$14 RETURNING id`, [...args, pid]);
-      if (!r.rowCount) throw new HttpError(404, "Producto no encontrado");
-      return pid;
-    }
-    const r = await query(`INSERT INTO productos (codigo,modelo,categoria_id,color,material,forma,genero,descripcion,costo,precio_venta,stock_minimo,publicado,busqueda)
-      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`, args);
-    return r.rows[0].id;
+    return await tx(async (c) => {
+      if (pid) d.codigo ??= (await c.query("SELECT codigo FROM productos WHERE id = $1", [pid])).rows[0]?.codigo;
+      else d.codigo ??= await asignarCodigo(c, d.categoria);
+      const args = [d.codigo, d.modelo, cat.id, d.color, d.material, d.forma, d.genero, d.descripcion, d.costo, d.precioVenta, d.stockMinimo, d.publicado,
+        normalizar(d.codigo, d.modelo, d.color, d.codigoAro), d.codigoAro ?? null];
+      if (pid) {
+        const r = await c.query(`UPDATE productos SET codigo=$1,modelo=$2,categoria_id=$3,color=$4,material=$5,forma=$6,genero=$7,descripcion=$8,costo=$9,
+          precio_venta=$10,stock_minimo=$11,publicado=$12,busqueda=$13,codigo_aro=$14,actualizado_en=now() WHERE id=$15 RETURNING id`, [...args, pid]);
+        if (!r.rowCount) throw new HttpError(404, "Producto no encontrado");
+        return pid;
+      }
+      return (await c.query(`INSERT INTO productos (codigo,modelo,categoria_id,color,material,forma,genero,descripcion,costo,precio_venta,stock_minimo,publicado,busqueda,codigo_aro)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`, args)).rows[0].id;
+    });
   } catch (e) {
     if (e.code === "23505") throw new HttpError(409, "Ya existe un producto con ese código");
     throw e;
@@ -93,18 +131,22 @@ async function guardar(req, pid) {
 
 inventario.post("/productos", editar, asyncHandler(async (req, res) => {
   const pid = await guardar(req, null);
-  await auditar(req, "crear", "productos", pid);
   res.status(201).json({ data: { id: pid } });
 }));
 inventario.put("/productos/:id", editar, asyncHandler(async (req, res) => {
   const pid = await guardar(req, id.parse(req.params.id));
-  await auditar(req, "editar", "productos", pid);
   res.json({ data: { id: pid } });
 }));
 inventario.delete("/productos/:id", editar, asyncHandler(async (req, res) => {
   const pid = id.parse(req.params.id);
-  await query("UPDATE productos SET activo = false WHERE id = $1", [pid]);
-  await auditar(req, "desactivar", "productos", pid);
+  const r = await query("UPDATE productos SET activo = false WHERE id = $1 AND activo", [pid]);
+  if (!r.rowCount) throw new HttpError(404, "Producto no encontrado");
+  res.json({ data: { ok: true } });
+}));
+
+inventario.post("/productos/:id/activar", editar, asyncHandler(async (req, res) => {
+  const r = await query("UPDATE productos SET activo = true WHERE id = $1 AND NOT activo", [id.parse(req.params.id)]);
+  if (!r.rowCount) throw new HttpError(404, "Producto no encontrado");
   res.json({ data: { ok: true } });
 }));
 
@@ -127,7 +169,6 @@ inventario.post("/productos/:id/ajuste", editar, asyncHandler(async (req, res) =
     try {
       await c.query(`INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,usuario_id,nota) VALUES ($1,'ajuste',$2,$3,$4)`, [pid, d.cantidad, req.user.id, d.nota]);
     } catch (e) { if (e.code === "23514") throw new HttpError(409, "El ajuste dejaría el stock en negativo"); throw e; }
-    await auditar(req, "ajuste_stock", "productos", pid, d, c);
   });
   res.json({ data: { ok: true } });
 }));
@@ -140,6 +181,5 @@ inventario.post("/productos/:id/imagen", editar, upload.single("imagen"), asyncH
   const url = req.file.url;
   const r = await query("UPDATE productos SET imagen_url = $1, actualizado_en = now() WHERE id = $2", [url, pid]);
   if (!r.rowCount) throw new HttpError(404, "Producto no encontrado");
-  await auditar(req, "imagen", "productos", pid);
   res.json({ data: { imagenUrl: url } });
 }));

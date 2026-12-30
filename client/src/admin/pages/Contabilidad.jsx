@@ -90,13 +90,13 @@ function Gastos({ desde, hasta }) {
     e.preventDefault(); setBusy(true); setErrs({}); setMsg("");
     try {
       await api("/admin/contabilidad/gastos", { method: "POST", body: { ...form, monto: form.monto === "" ? undefined : Number(form.monto), tipoPagoId: form.tipoPagoId ? Number(form.tipoPagoId) : null } });
-      toast("Gasto registrado"); setForm(null); reload();
+      toast("Gasto registrado correctamente"); setForm(null); reload();
     } catch (x) { setErrs(erroresDe(x)); setMsg(x.message); }
     setBusy(false);
   }
   const anular = useCallback(async (g) => {
     if (!window.confirm(`¿Anular el gasto “${g.concepto}” por ${money(g.monto)}?`)) return;
-    try { await api(`/admin/contabilidad/gastos/${g.id}`, { method: "DELETE" }); toast("Gasto anulado"); reload(); } catch (x) { toast(x.message, "bad"); }
+    try { await api(`/admin/contabilidad/gastos/${g.id}`, { method: "DELETE" }); toast("Gasto anulado correctamente"); reload(); } catch (x) { toast(x.message, "bad"); }
   }, [reload, toast]);
   const set = (k) => (e) => setForm((s) => ({ ...s, [k]: e.target.value }));
   return (

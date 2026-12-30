@@ -1,9 +1,11 @@
+import { nube } from "../../lib/nube.js";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { Button, ErrorBox, Field, ImagenCampo, PageHead, Skeleton, erroresDe, useToast, Campo } from "../ui.jsx";
 import { maskNombreEmpresa, maskTexto, maskRuc, maskTelefono, maskCorreo, maskDireccion, errRuc, errTelefono, errCorreo, errDireccion } from "../../lib/validar.js";
 import { refrescarNegocio } from "../../lib/store.js";
+import { confirmar } from "../Alertas.jsx";
 
 const sinEspacios = (v) => String(v).replace(/\s/g, "");
 
@@ -17,13 +19,13 @@ export default function Empresa() {
   const setV = (k) => (v) => setD((s) => ({ ...s, [k]: v }));
   async function guardar(e) {
     e.preventDefault(); setBusy(true); setErrs({}); setMsg("");
-    try { const { logoUrl, imagenPortada, imagenNosotros, hosting, ...body } = d; await api("/admin/config/empresa", { method: "PUT", body }); toast("Datos guardados. El sitio público ya los muestra."); await refrescarNegocio(); reload(); }
+    try { const { logoUrl, imagenPortada, imagenNosotros, hosting, ...body } = d; await api("/admin/config/empresa", { method: "PUT", body }); toast("Guardado correctamente. El sitio público ya lo muestra."); await refrescarNegocio(); reload(); }
     catch (x) { setErrs(erroresDe(x)); setMsg(x.message); }
     setBusy(false);
   }
   async function restaurarLogo() {
-    if (!window.confirm("¿Volver al logo original de Óptica 2020?")) return;
-    try { await api("/admin/config/empresa/logo", { method: "DELETE" }); toast("Logo original restaurado"); await refrescarNegocio(); reload(); } catch (x) { toast(x.message, "bad"); }
+    if (!(await confirmar("¿Volver al logo original de Óptica 2020?"))) return;
+    try { await api("/admin/config/empresa/logo", { method: "DELETE" }); toast("Logo original restaurado correctamente"); await refrescarNegocio(); reload(); } catch (x) { toast(x.message, "bad"); }
   }
   return (
     <>
@@ -54,18 +56,9 @@ export default function Empresa() {
           <section className="panel">
             <h2>Logo del negocio</h2>
             <p className="muted">Aparece en el sitio, en el sistema y en la pestaña del navegador. Mejor con fondo transparente (PNG).</p>
-            <ImagenCampo label="logo" fondo url={d.logoUrl || "/img/logo-2020.png"} endpoint="/admin/config/empresa/logo" onUploaded={async () => { await refrescarNegocio(); reload(); }}>
+            <ImagenCampo label="logo" fondo url={d.logoUrl || nube("/img/logo-2020.png")} endpoint="/admin/config/empresa/logo" onUploaded={async () => { await refrescarNegocio(); reload(); }}>
               {d.logoUrl && <button type="button" className="linkish" onClick={restaurarLogo}>Volver al logo original</button>}
             </ImagenCampo>
-            {[["portada", "Foto de la portada", d.imagenPortada, "Se ve detrás del titular. Mejor horizontal, de 1600 px de ancho y menos de 300 KB."], ["nosotros", "Foto de «Nosotros»", d.imagenNosotros, "Mejor vertical, de unos 800 px de ancho."]].map(([cual, titulo, url, ayuda]) => (
-              <div key={cual}><h2 className="spaced">{titulo}</h2><p className="muted">{ayuda}</p>
-                <ImagenCampo label={titulo} url={url || (cual === "portada" ? "/img/catalogo/p26682029.jpg" : "/img/catalogo/p7357979.jpg")} endpoint={`/admin/config/empresa/imagen/${cual}`} onUploaded={async () => { await refrescarNegocio(); reload(); }}>
-                  {url && <button type="button" className="linkish" onClick={async () => { try { await api(`/admin/config/empresa/imagen/${cual}`, { method: "DELETE" }); toast("Foto original restaurada"); await refrescarNegocio(); reload(); } catch (x) { toast(x.message, "bad"); } }}>Volver a la foto original</button>}
-                </ImagenCampo></div>))}
-            <h2 className="spaced">Dónde se guardan las imágenes</h2>
-            {d.hosting === "cloudinary"
-              ? <p className="price-note">Las imágenes se alojan en <strong>Cloudinary</strong> (hosting gratuito de imágenes). No ocupan espacio en el servidor y se entregan comprimidas.</p>
-              : <p className="price-note">Para no gastar espacio del servidor, sube la foto en <strong>image2url.com</strong>, copia el enlace y pégalo en «o pega el enlace de una imagen ya subida». Así la imagen se queda en ese hosting y aquí solo se guarda el enlace. Subir el archivo directamente también funciona, pero ocupa espacio en el servidor.</p>}
           </section>
         </div>
       )}

@@ -4,6 +4,10 @@ import { useApi, useTitle } from "../../lib/hooks.js";
 import { money } from "../../lib/format.js";
 import { Badge, Button, Empty, ErrorBox, Field, ImagenCampo, Modal, PageHead, Skeleton, erroresDe, subirImagen, useToast } from "../ui.jsx";
 import { maskTexto } from "../../lib/validar.js";
+import Foto from "../../components/Foto.jsx";
+import { Buscar, useFiltro } from "../Buscar.jsx";
+import { confirmar } from "../Alertas.jsx";
+import { Acciones, useAccion } from "../Acciones.jsx";
 
 const SECCIONES = { destacados: "Los más destacados", promociones: "Promociones especiales", otros: "Otros productos" };
 
@@ -20,8 +24,8 @@ function Formulario({ item, onClose, onSaved }) {
       const body = { ...d, precio: d.precio === "" ? null : Number(d.precio), orden: Number(d.orden) || 0 };
       const r = await api(item ? `/admin/config/catalogo-web/${item.id}` : "/admin/config/catalogo-web", { method: item ? "PUT" : "POST", body });
       const id = item?.id ?? r.data.id;
-      if (file) await subirImagen(`/admin/config/catalogo-web/${id}/imagen`, file);
-      toast("Guardado en el catálogo web"); onSaved();
+      if (file) { try { await subirImagen(`/admin/config/catalogo-web/${id}/imagen`, file); } catch (x) { toast(`La pieza se guardó, pero la imagen no se subió: ${x.message}`, "bad"); onSaved(); return; } }
+      toast(item ? "Actualizado correctamente" : "Registrado correctamente"); onSaved();
     } catch (x) { setErrs(erroresDe(x)); setMsg(x.message); setBusy(false); }
   }
   return (
@@ -51,20 +55,26 @@ export default function CatalogoWeb() {
   const toast = useToast();
   const { data, error, loading, reload } = useApi("/admin/config/catalogo-web");
   const [vista, setVista] = useState(null);
+  const fil = useFiltro(data, (i) => [i.titulo, i.descripcion, SECCIONES[i.seccion], i.etiqueta, i.precio, i.activo ? "Visible" : "Oculto"]);
   async function borrar(i) {
-    if (!window.confirm(`¿Eliminar "${i.titulo}" del catálogo web? No se puede deshacer.`)) return;
-    try { await api(`/admin/config/catalogo-web/${i.id}`, { method: "DELETE" }); toast("Eliminado"); reload(); } catch (x) { toast(x.message, "bad"); }
+    if (!(await confirmar(`¿Eliminar "${i.titulo}" del catálogo web? No se puede deshacer.`))) return;
+    try { await api(`/admin/config/catalogo-web/${i.id}`, { method: "DELETE" }); toast("Eliminado correctamente"); reload(); } catch (x) { toast(x.message, "bad"); }
   }
+  const accion = useAccion(reload);
+  const activar = (i, activo) => accion(`/admin/config/catalogo-web/${i.id}`, { metodo: "PUT",
+    cuerpo: { seccion: i.seccion, titulo: i.titulo, descripcion: i.descripcion ?? "", precio: i.precio, etiqueta: i.etiqueta ?? "", orden: i.orden, activo },
+    ...(!activo && { pregunta: `¿Anular "${i.titulo}"? Dejará de verse en el sitio.` }), hecho: activo ? "Activado correctamente" : "Anulado correctamente" });
   return (
     <>
       <PageHead title="Catálogo web" sub="Piezas con imagen que se muestran en la portada y en Promociones del sitio público. Los productos del inventario salen aparte, en el catálogo."><Button onClick={() => setVista({})}>Nueva pieza</Button></PageHead>
       {error && <ErrorBox error={error} onRetry={reload} />}{loading && !data && <Skeleton />}
+      {data?.length > 0 && <div className="toolbar"><Buscar value={fil.texto} onChange={fil.setTexto} sugerencias={fil.sugerencias} /></div>}
       {data && (data.length === 0 ? <Empty title="El catálogo web está vacío"><Button onClick={() => setVista({})}>Agregar la primera pieza</Button></Empty> : (
         <div className="scroll-x"><table className="table"><thead><tr><th>Imagen</th><th>Título</th><th>Sección</th><th className="r">Precio</th><th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
-          <tbody>{data.map((i) => (
-            <tr key={i.id}><td>{i.imagenUrl ? <img className="thumb" src={i.imagenUrl} alt="" /> : <span className="thumb thumb--empty" />}</td><td>{i.titulo}<small className="sub">{i.descripcion}</small></td><td>{SECCIONES[i.seccion]}</td>
+          <tbody>{fil.visibles.map((i) => (
+            <tr key={i.id}><td>{i.imagenUrl ? <Foto className="thumb" src={i.imagenUrl} alt={i.titulo} /> : <span className="thumb thumb--empty" />}</td><td>{i.titulo}<small className="sub">{i.descripcion}</small></td><td>{SECCIONES[i.seccion]}</td>
               <td className="r num">{i.etiqueta || (i.precio != null ? money(i.precio) : "")}</td><td>{i.activo ? <Badge tone="ok">Visible</Badge> : <Badge>Oculto</Badge>}</td>
-              <td className="acts"><Button variant="ghost" onClick={() => setVista({ item: i })}>Editar</Button><Button variant="ghost" onClick={() => borrar(i)}>Eliminar</Button></td></tr>))}</tbody></table></div>))}
+              <td className="acts"><Acciones anulado={!i.activo} onEditar={() => setVista({ item: i })} onAnular={() => activar(i, false)} onActivar={() => activar(i, true)} />{!i.activo && <Button variant="ghost" onClick={() => borrar(i)}>Eliminar</Button>}</td></tr>))}</tbody></table></div>))}
       {vista && <Formulario item={vista.item} onClose={() => setVista(null)} onSaved={() => { setVista(null); reload(); }} />}
     </>
   );

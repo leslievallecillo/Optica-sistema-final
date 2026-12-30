@@ -5,7 +5,7 @@ import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { fechaISO, id } from "../../utils/http.js";
 import { nombreOpc, textoLibre, textoLibreReq } from "../../utils/validar.js";
 import { hoy, turnosDelDia } from "../../utils/fechas.js";
-import { permitir, auditar } from "../../middleware/auth.js";
+import { permitir } from "../../middleware/auth.js";
 
 export const citas = Router();
 citas.use(permitir("citas"));
@@ -47,6 +47,8 @@ const citaSchema = z.object({
 
 function validarTurno(fecha, hora) {
   if (fecha < hoy()) throw new HttpError(400, "No se pueden agendar citas en fechas pasadas");
+  const ahora = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Managua", hour: "2-digit", minute: "2-digit" });
+  if (fecha === hoy() && hora <= ahora) throw new HttpError(400, "Esa hora de hoy ya pasó");
   if (!turnosDelDia(fecha).includes(hora))
     throw new HttpError(400, "Fuera de horario. Atendemos de lunes a viernes de 9:00 a 18:00 y sábados de 9:00 a 15:00 (turnos de 30 minutos).");
 }
@@ -55,10 +57,12 @@ const choque = (e) => { if (e.code === "23505") throw new HttpError(409, "Ese tu
 citas.post("/", asyncHandler(async (req, res) => {
   const d = citaSchema.parse(req.body);
   validarTurno(d.fecha, d.hora);
+  if (!(await query("SELECT 1 FROM clientes WHERE id = $1 AND activo", [d.clienteId])).rowCount) throw new HttpError(400, "El cliente no existe o está dado de baja");
+  if (!(await query("SELECT 1 FROM usuarios WHERE id = $1 AND activo AND rol IN ('optometrista','administrador')", [d.profesionalId])).rowCount)
+    throw new HttpError(400, "Elige un optometrista activo");
   try {
     const r = await query(`INSERT INTO citas (cliente_id,optometrista_id,fecha,hora,motivo,beneficiario_nombre,nota,creado_por) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
       [d.clienteId, d.profesionalId, d.fecha, d.hora, d.motivo, d.beneficiario, d.nota, req.user.id]);
-    await auditar(req, "crear", "citas", r.rows[0].id);
     res.status(201).json({ data: { id: r.rows[0].id } });
   } catch (e) { choque(e); }
 }));
@@ -66,14 +70,18 @@ citas.post("/", asyncHandler(async (req, res) => {
 citas.patch("/:id", asyncHandler(async (req, res) => {
   const cid = id.parse(req.params.id);
   const d = z.object({ estado: z.enum(["programada", "confirmada", "atendida", "cancelada", "no_asistio"]).optional(),
-    fecha: fechaISO.optional(), hora: z.string().regex(/^\d{2}:\d{2}$/).optional(), nota: textoLibre(300, "La nota") }).parse(req.body);
-  const cur = (await query("SELECT fecha::text AS fecha, to_char(hora,'HH24:MI') AS hora FROM citas WHERE id = $1", [cid])).rows[0];
+    fecha: fechaISO.optional(), hora: z.string().regex(/^\d{2}:\d{2}$/).optional(), nota: textoLibre(300, "La nota"),
+    profesionalId: id.optional(), motivo: textoLibre(120, "El motivo") }).parse(req.body);
+  const cur = (await query("SELECT fecha::text AS fecha, to_char(hora,'HH24:MI') AS hora, estado FROM citas WHERE id = $1", [cid])).rows[0];
   if (!cur) throw new HttpError(404, "Cita no encontrada");
   const fecha = d.fecha ?? cur.fecha, hora = d.hora ?? cur.hora;
-  if (d.fecha || d.hora) validarTurno(fecha, hora);
+  if (d.fecha || d.hora) {
+    if (["atendida", "cancelada", "no_asistio"].includes(cur.estado)) throw new HttpError(409, "Esa cita ya está cerrada; agenda una nueva");
+    validarTurno(fecha, hora);
+  }
   try {
-    await query("UPDATE citas SET estado = COALESCE($2, estado), fecha = $3, hora = $4, nota = COALESCE($5, nota) WHERE id = $1", [cid, d.estado ?? null, fecha, hora, d.nota]);
+    await query("UPDATE citas SET estado = COALESCE($2, estado), fecha = $3, hora = $4, nota = COALESCE($5, nota), optometrista_id = COALESCE($6, optometrista_id), motivo = COALESCE($7, motivo) WHERE id = $1",
+      [cid, d.estado ?? null, fecha, hora, d.nota, d.profesionalId ?? null, d.motivo ?? null]);
   } catch (e) { choque(e); }
-  await auditar(req, "editar", "citas", cid, d);
   res.json({ data: { ok: true } });
 }));

@@ -108,6 +108,8 @@ export async function demo() {
       [a.id, pick(COL), pick(MAT), FOR[i % FOR.length], pick(GEN), img.aros[i % img.aros.length], "Montura ligera y resistente, con ajuste cómodo para el uso diario."]);
     }
     await c.query("UPDATE productos SET precio_venta = LEAST(99999999, round(costo * 1.9 / 10) * 10) WHERE precio_venta IS NULL AND costo > 0");
+    // El índice de búsqueda incluye el color: se rehace al ponerlo, para encontrar "negro" o "carey".
+    for (const p of await q("SELECT id, codigo, modelo, color FROM productos")) await c.query("UPDATE productos SET busqueda = $2 WHERE id = $1", [p.id, normalizar(p.codigo, p.modelo, p.color)]);
 
     // ── Proveedor: solo Jigal (lo crea el seed) y 20 compras ──
     const jigal = await una("SELECT id FROM proveedores WHERE nombre = 'Jigal' ORDER BY id LIMIT 1");

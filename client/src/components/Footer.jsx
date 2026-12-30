@@ -30,12 +30,13 @@ export default function Footer() {
             <li><Fill value={n?.hours} empty="Horario por confirmar" /></li>
             {n?.phone && <li>{n.phone}</li>}
             {n?.email && <li>{n.email}</li>}
+            {n?.ruc && <li>RUC: {n.ruc}</li>}
           </ul>
         </div>
       </div>
       <div className="container footer__bottom">
+        {n?.tienda?.pie.nota && <p className="footer__legal">{n.tienda.pie.nota}</p>}
         <p className="footer__legal">© 2026 {n?.business_name || "Óptica 2020"}. Todos los derechos reservados.</p>
-        <Link to="/admin" className="footer__admin">Acceso del personal</Link>
       </div>
     </footer>
   );

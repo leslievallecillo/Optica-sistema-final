@@ -60,3 +60,13 @@ export function errNombre(v, min = 2) {
 }
 export const errDireccion = (v) => { const t = String(v ?? "").trim(); if (!t) return ""; if (t.length < 8) return "Escribe la dirección completa (barrio o colonia, calle, referencia)"; if (!new RegExp(`[${LETRA}]{3}`).test(t) || /[.,#/-]{2,}/.test(t) || /(.)\1{2,}/i.test(t)) return "La dirección parece mal escrita"; return ""; };
 export const errRuc = (v) => (!v || (/^[A-Z]?\d{13}[A-Z0-9]?$/.test(v) && v.length >= 13) ? "" : "El RUC tiene 14 caracteres: una letra J seguida de 13 números");
+
+// Solución de un reclamo: una explicación de verdad (igual que la revisa el servidor).
+export function errSolucion(v) {
+  const t = String(v ?? "").replace(/\s+/g, " ").trim();
+  if (!t) return "Escribe la solución que se le dio al cliente";
+  if (t.length < 8) return "Explica un poco más (mínimo 8 caracteres)";
+  if (t.length > 500) return "No puede pasar de 500 caracteres";
+  if (/(.)\1{2,}/i.test(t) || t.split(" ").filter((p) => /[a-záéíóúüñ]{2}/i.test(p)).length < 2 || !/[aeiouáéíóú]/i.test(t)) return "Parece mal escrito: usa palabras completas";
+  return "";
+}

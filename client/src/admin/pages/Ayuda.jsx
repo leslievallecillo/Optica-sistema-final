@@ -10,6 +10,8 @@ const TAREAS = [
   { t: "Cambiar el logo o los datos de la óptica", pasos: ["Abre Configuración y Datos de la empresa.", "Sube el logo nuevo (mejor PNG con fondo transparente). Cambia al instante en el sitio y en el sistema.", "Teléfono, WhatsApp, dirección y horario también se actualizan en el sitio público."], a: ["/admin/config/empresa", "Datos de la empresa"] },
   { t: "Poner promociones o destacados en la portada", pasos: ["Abre Configuración y Catálogo web.", "Pulsa Nueva pieza, elige la sección, escribe el título y sube la imagen.", "Marca Visible en el sitio público."], a: ["/admin/config/catalogo-web", "Catálogo web"] },
   { t: "Agendar una cita", pasos: ["Abre Citas, elige la fecha y el cliente.", "Escoge un turno libre. El horario es de lunes a viernes de 9 a 6 y sábados de 9 a 3."], a: ["/admin/citas", "Citas"] },
+  { t: "Cuadrar la caja al final del día", pasos: ["Abre Cuadre de caja.", "Registra los gastos del día, revisa lo cobrado y anota otras entradas o salidas de efectivo.", "Cuenta el dinero y escribe el total; si hay diferencia, explica por qué.", "Pulsa Cerrar caja."], a: ["/admin/caja", "Cuadre de caja"] },
+  { t: "Hacer una cotización", pasos: ["Abre Ventas, Cotizaciones y pulsa Nueva cotización.", "Elige o escribe al cliente, el lente y la montura: el precio se pone solo.", "Guárdala y luego imprímela o envíala por WhatsApp.", "Si el cliente acepta, pulsa Convertir en venta."], a: ["/admin/cotizaciones", "Cotizaciones"] },
 ];
 
 export default function Ayuda() {

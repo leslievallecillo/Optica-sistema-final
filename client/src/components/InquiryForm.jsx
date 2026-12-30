@@ -19,6 +19,17 @@ export default function InquiryForm({ defaultSubject = "cita", productSlug, prod
     const form = e.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     if (data.website) return; // campo trampa para bots
+    const malos = {};
+    if (data.name.trim().length < 2) malos.name = "Escribe tu nombre";
+    if (!data.email && !data.phone) malos.email = "Déjanos un correo o un teléfono para responderte";
+    else if (data.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) malos.email = "Revisa el correo (ejemplo: nombre@gmail.com)";
+    if (data.phone && data.phone.replace(/\D/g, "").length !== 8) malos.phone = "El teléfono debe tener 8 dígitos";
+    if (data.message.trim().length < 10) malos.message = "Cuéntanos un poco más (mínimo 10 caracteres)";
+    if (Object.keys(malos).length) {
+      setErrors(malos); setStatus("error"); setMessage("Revisa los campos marcados.");
+      form.elements[Object.keys(malos)[0]]?.focus();
+      return;
+    }
     setStatus("sending");
     setErrors({});
     setMessage("");

@@ -5,7 +5,8 @@ import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { normalizar, likePattern } from "../../utils/text.js";
 import { paginacion, metaPaginas, fechaISO, id } from "../../utils/http.js";
 import { codigoProducto, textoLibre, textoLibreReq } from "../../utils/validar.js";
-import { permitir, auditar } from "../../middleware/auth.js";
+import { permitir } from "../../middleware/auth.js";
+import { hoy } from "../../utils/fechas.js";
 
 export const ventas = Router();
 ventas.use(permitir("ventas"));
@@ -68,7 +69,7 @@ ventas.get("/", asyncHandler(async (req, res) => {
   const [n, { rows }] = await Promise.all([
     query(`SELECT count(*)::int AS n FROM ventas v JOIN clientes c ON c.id = v.cliente_id WHERE ${w}`, args),
     query(`SELECT v.id, v.numero, v.fecha, COALESCE(c.nombre_completo, c.razon_social) AS cliente, v.total::float, v.pagado::float,
-             (v.total - v.pagado)::float AS saldo, v.estado,
+             (v.total - v.pagado)::float AS saldo, v.estado, c.activo AS "clienteActivo",
              CASE WHEN v.estado = 'anulada' THEN 'anulada' WHEN v.pagado >= v.total THEN 'pagada' WHEN v.pagado > 0 THEN 'parcial' ELSE 'pendiente' END AS "estadoPago"
            FROM ventas v JOIN clientes c ON c.id = v.cliente_id WHERE ${w} ORDER BY v.fecha DESC, v.id DESC LIMIT ${p.limit} OFFSET ${p.offset}`, args),
   ]);
@@ -78,9 +79,9 @@ ventas.get("/", asyncHandler(async (req, res) => {
 ventas.get("/:id", asyncHandler(async (req, res) => {
   const vid = id.parse(req.params.id);
   const v = (await query(
-    `SELECT v.id, v.numero, v.fecha, v.cliente_id AS "clienteId", COALESCE(c.nombre_completo, c.razon_social) AS cliente, c.telefono,
+    `SELECT v.id, v.numero, v.fecha, v.cliente_id AS "clienteId", COALESCE(c.nombre_completo, c.razon_social) AS cliente, c.telefono, c.activo AS "clienteActivo",
             v.subtotal::float, v.descuento::float, v.total::float, v.pagado::float, (v.total - v.pagado)::float AS saldo, v.estado, v.nota,
-            td.nombre AS documento, v.numero_documento AS "numeroDocumento", u.nombres || ' ' || u.apellidos AS vendedor,
+            td.nombre AS documento, v.tipo_documento_id AS "tipoDocumentoId", v.numero_documento AS "numeroDocumento", u.nombres || ' ' || u.apellidos AS vendedor,
             COALESCE(c.cedula, c.ruc) AS "documentoCliente", c.direccion AS "direccionCliente", v.motivo_anulacion AS "motivoAnulacion",
             (SELECT COALESCE(e.razon_social, e.nombre_completo) FROM clientes e WHERE e.id = c.empresa_id) AS empresa,
             CASE WHEN v.estado = 'anulada' THEN 'anulada' WHEN v.pagado >= v.total THEN 'pagada' WHEN v.pagado > 0 THEN 'parcial' ELSE 'pendiente' END AS "estadoPago"
@@ -88,10 +89,14 @@ ventas.get("/:id", asyncHandler(async (req, res) => {
      WHERE v.id = $1`, [vid])).rows[0];
   if (!v) throw new HttpError(404, "Venta no encontrada");
   const [items, pagos, ordenes] = await Promise.all([
-    query(`SELECT id, tipo, descripcion, detalle, cantidad, precio_unitario::float AS "precioUnitario", subtotal::float FROM venta_items WHERE venta_id = $1 ORDER BY id`, [vid]),
+    query(`SELECT id, tipo, descripcion, detalle, expediente_id AS "expedienteId", cantidad, precio_unitario::float AS "precioUnitario", subtotal::float FROM venta_items WHERE venta_id = $1 ORDER BY id`, [vid]),
     query(`SELECT pg.id, pg.fecha, pg.monto::float, pg.es_adelanto AS "esAdelanto", pg.anulado, pg.recibido::float, pg.vuelto::float, tp.nombre AS "tipoPago" FROM pagos pg LEFT JOIN tipos_pago tp ON tp.id = pg.tipo_pago_id WHERE pg.venta_id = $1 ORDER BY pg.id`, [vid]),
     query(`SELECT o.id, o.estado, o.fecha_estimada AS "fechaEstimada", o.fecha_entrega AS "fechaEntrega" FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id WHERE i.venta_id = $1`, [vid]),
   ]);
+  // Líneas de lente sin las medidas guardadas (datos antiguos): se toman de su expediente, para poder imprimirlas.
+  for (const i of items.rows.filter((x) => x.tipo === "lente" && x.expedienteId && !x.detalle?.medidas)) {
+    i.detalle = await resumenLente({ query }, i.expedienteId).catch(() => i.detalle);
+  }
   res.json({ data: { ...v, items: items.rows, pagos: pagos.rows, ordenes: ordenes.rows } });
 }));
 
@@ -103,6 +108,8 @@ const ventaSchema = z.object({
   adelanto: z.coerce.number().min(0).max(99999999).default(0),
   recibido: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().min(0).max(99999999).nullable()).default(null),
   nota: textoLibre(300, "La nota"),
+  cotizacionId: id.optional().nullable(),
+  fechaEntrega: z.preprocess((v) => (v === "" ? null : v), fechaISO.nullable().optional()),
   items: z.array(z.discriminatedUnion("tipo", [
     z.object({ tipo: z.literal("producto"), productoId: id, cantidad: z.coerce.number().int().min(1).max(1000).default(1), precioUnitario: z.coerce.number().min(0).optional() }),
     z.object({ tipo: z.literal("lente"), expedienteId: id }),
@@ -117,8 +124,18 @@ ventas.post("/", asyncHandler(async (req, res) => {
               (CASE WHEN c.es_afiliada THEN c.descuento_corporativo ELSE COALESCE(e.descuento_corporativo, 0) END)::float AS pct
        FROM clientes c LEFT JOIN clientes e ON e.id = c.empresa_id AND e.activo WHERE c.id = $1 AND c.activo`, [d.clienteId])).rows[0];
     if (!cli) throw new HttpError(404, "Cliente no encontrado");
+    // Venta que viene de una cotización vigente: se respetan los precios de productos y el descuento que se ofrecieron.
+    let cot = null;
+    if (d.cotizacionId) {
+      cot = (await c.query("SELECT id, numero, estado, valida_hasta < $2::date AS vencida, cliente_id, items, descuento_pct::float AS pct FROM cotizaciones WHERE id = $1 FOR UPDATE", [d.cotizacionId, hoy()])).rows[0];
+      if (!cot) throw new HttpError(404, "Cotización no encontrada");
+      if (cot.estado !== "vigente" || cot.vencida) throw new HttpError(409, `La cotización ${cot.numero} ya no está vigente`);
+      if (cot.cliente_id && cot.cliente_id !== d.clienteId) throw new HttpError(400, `La cotización ${cot.numero} es de otro cliente`);
+    }
     const lineas = [];
     const vistos = new Set();
+    const pedidas = new Map();   // unidades por producto, aunque venga repetido en varias líneas
+    if (d.tipoPagoId && !(await c.query("SELECT 1 FROM tipos_pago WHERE id = $1 AND activo", [d.tipoPagoId])).rowCount) throw new HttpError(400, "La forma de pago no está activa");
     for (const it of d.items) {
       if (it.tipo === "lente") {
         if (vistos.has(`e${it.expedienteId}`)) throw new HttpError(400, "Un mismo expediente no puede venderse dos veces");
@@ -127,18 +144,20 @@ ventas.post("/", asyncHandler(async (req, res) => {
         const r = await resumenLente(c, it.expedienteId);
         if (r.clienteId !== d.clienteId) throw new HttpError(400, `El expediente ${r.numero} pertenece a otro cliente`);
         if (exp.estado !== "abierto") throw new HttpError(409, `El expediente ${r.numero} ya fue vendido o anulado`);
-        lineas.push({ tipo: "lente", expedienteId: r.expedienteId, descripcion: `${r.descripcion} (${r.beneficiario})`, detalle: r, cantidad: 1, precio: r.precio });
+        lineas.push({ tipo: "lente", expedienteId: r.expedienteId, descripcion: `${r.descripcion} (${r.beneficiario})`, detalle: r, cantidad: 1, precio: cot?.items.find((x) => x.tipo === "lente" && x.expedienteId === r.expedienteId)?.precio ?? r.precio });
       } else {
         const p = (await c.query("SELECT id, modelo, codigo, color, precio_venta::float AS precio, stock FROM productos WHERE id = $1 AND activo FOR UPDATE", [it.productoId])).rows[0];
         if (!p) throw new HttpError(404, "Producto no encontrado");
-        const precio = p.precio ?? it.precioUnitario;
+        const precio = cot?.items.find((x) => x.productoId === p.id)?.precio ?? p.precio ?? it.precioUnitario;
         if (precio == null || precio <= 0) throw new HttpError(400, `Indica el precio de ${p.modelo} (aún no tiene precio de venta)`);
-        if (p.stock < it.cantidad) throw new HttpError(409, `Stock insuficiente de ${p.modelo} (disponible: ${p.stock})`);
+        pedidas.set(p.id, (pedidas.get(p.id) ?? 0) + it.cantidad);
+        if (p.stock < pedidas.get(p.id)) throw new HttpError(409, `Stock insuficiente de ${p.modelo} (disponible: ${p.stock})`);
         lineas.push({ tipo: "producto", productoId: p.id, descripcion: [p.modelo, p.color].filter(Boolean).join(" ") + ` (${p.codigo})`, cantidad: it.cantidad, precio });
       }
     }
     const subtotal = r2(lineas.reduce((s, l) => s + l.precio * l.cantidad, 0));
-    const descuento = cli.es_afiliada ? r2((subtotal * cli.pct) / 100) : 0;
+    const pct = Math.max(cli.es_afiliada ? cli.pct : 0, cot?.pct ?? 0);   // no se suman: se aplica el mayor
+    const descuento = r2((subtotal * pct) / 100);
     const total = r2(subtotal - descuento);
     if (d.adelanto > total) throw new HttpError(400, "El adelanto no puede ser mayor que el total");
     if (d.recibido != null && d.adelanto > 0 && d.recibido < d.adelanto) throw new HttpError(400, "Lo recibido no puede ser menor que el adelanto");
@@ -155,18 +174,28 @@ ventas.post("/", asyncHandler(async (req, res) => {
         await c.query(`INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,referencia_tipo,referencia_id,usuario_id,nota) VALUES ($1,'venta',$2,'venta',$3,$4,$5)`,
           [l.productoId, -l.cantidad, v.id, req.user.id, `Venta ${v.numero}`]);
       } else {
-        await c.query("INSERT INTO ordenes_lente (venta_item_id, expediente_id) VALUES ($1,$2)", [it.id, l.expedienteId]);
+        await c.query("INSERT INTO ordenes_lente (venta_item_id, expediente_id, fecha_estimada) VALUES ($1,$2,$3)", [it.id, l.expedienteId, d.fechaEntrega ?? null]);
         await c.query("UPDATE expedientes SET estado = 'vendido', actualizado_en = now() WHERE id = $1", [l.expedienteId]);
       }
     }
     if (d.adelanto > 0)
       await c.query("INSERT INTO pagos (venta_id,tipo_pago_id,monto,es_adelanto,usuario_id,recibido,vuelto) VALUES ($1,$2,$3,true,$4,$5,$6)",
         [v.id, d.tipoPagoId ?? null, d.adelanto, req.user.id, d.recibido, d.recibido != null ? r2(d.recibido - d.adelanto) : 0]);
-    await auditar(req, "crear", "ventas", v.id, { total }, c);
+    if (cot) await c.query("UPDATE cotizaciones SET estado = 'convertida', venta_id = $2, cliente_id = $3 WHERE id = $1", [cot.id, v.id, d.clienteId]);
     const saldo = r2(total - d.adelanto);
     return { id: v.id, numero: v.numero, subtotal, descuento, total, saldo };
   });
   res.status(201).json({ data: out });
+}));
+
+// Editar los datos del comprobante. Los artículos y precios no cambian: para eso se anula y se hace otra venta.
+ventas.put("/:id", asyncHandler(async (req, res) => {
+  const vid = id.parse(req.params.id);
+  const d = z.object({ tipoDocumentoId: id.optional().nullable(), numeroDocumento: codigoProducto, nota: textoLibre(300, "La nota") }).parse(req.body);
+  const r = await query("UPDATE ventas SET tipo_documento_id = $1, numero_documento = $2, nota = $3 WHERE id = $4 AND estado <> 'anulada'",
+    [d.tipoDocumentoId ?? null, d.numeroDocumento ?? null, d.nota ?? null, vid]);
+  if (!r.rowCount) throw new HttpError(409, "No se puede editar una venta anulada");
+  res.json({ data: { ok: true } });
 }));
 
 ventas.post("/:id/pagos", asyncHandler(async (req, res) => {
@@ -178,71 +207,75 @@ ventas.post("/:id/pagos", asyncHandler(async (req, res) => {
     const v = (await c.query("SELECT total::float, pagado::float, estado FROM ventas WHERE id = $1 FOR UPDATE", [vid])).rows[0];
     if (!v) throw new HttpError(404, "Venta no encontrada");
     if (v.estado === "anulada") throw new HttpError(409, "La venta está anulada");
+    if (d.tipoPagoId && !(await c.query("SELECT 1 FROM tipos_pago WHERE id = $1 AND activo", [d.tipoPagoId])).rowCount) throw new HttpError(400, "La forma de pago no está activa");
     if (d.monto > r2(v.total - v.pagado)) throw new HttpError(400, `El pago excede el saldo pendiente (${r2(v.total - v.pagado)})`);
     await c.query("INSERT INTO pagos (venta_id,tipo_pago_id,monto,usuario_id,nota,recibido,vuelto) VALUES ($1,$2,$3,$4,$5,$6,$7)",
       [vid, d.tipoPagoId ?? null, d.monto, req.user.id, d.nota, d.recibido, d.recibido != null ? r2(d.recibido - d.monto) : 0]);
-    await auditar(req, "pago", "ventas", vid, { monto: d.monto }, c);
   });
   res.status(201).json({ data: { ok: true, vuelto: d.recibido != null ? r2(d.recibido - d.monto) : 0 } });
 }));
+
+export async function anularVenta(c, vid, { motivo, devolver, usuarioId }) {
+  const v = (await c.query("SELECT numero, estado FROM ventas WHERE id = $1 FOR UPDATE", [vid])).rows[0];
+  if (!v) throw new HttpError(404, "Venta no encontrada");
+  if (v.estado === "anulada") throw new HttpError(409, "La venta ya está anulada");
+  const entregadas = (await c.query(`SELECT 1 FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id WHERE i.venta_id = $1 AND o.estado = 'entregado'`, [vid])).rowCount;
+  if (entregadas) throw new HttpError(409, "No se puede anular: ya se entregaron lentes de esta venta");
+  const items = (await c.query("SELECT id, tipo, producto_id, expediente_id, cantidad FROM venta_items WHERE venta_id = $1", [vid])).rows;
+  for (const i of items) {
+    if (i.tipo === "producto")
+      await c.query(`INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,referencia_tipo,referencia_id,usuario_id,nota) VALUES ($1,'devolucion',$2,'venta',$3,$4,$5)`,
+        [i.producto_id, i.cantidad, vid, usuarioId, `Anulación de ${v.numero}`]);
+    else {
+      await c.query("UPDATE ordenes_lente SET estado = 'cancelado', actualizado_en = now() WHERE venta_item_id = $1", [i.id]);
+      // si el cliente está anulado, su expediente sigue anulado hasta que se active
+      await c.query(`UPDATE expedientes e SET estado = CASE WHEN cl.activo THEN 'abierto' ELSE 'anulado' END, anulado_con_cliente = NOT cl.activo
+        FROM clientes cl WHERE cl.id = e.cliente_id AND e.id = $1`, [i.expediente_id]);
+    }
+  }
+  if (devolver) await c.query("UPDATE pagos SET anulado = true, nota = COALESCE(nota || ' | ', '') || 'Devuelto al anular la venta' WHERE venta_id = $1 AND NOT anulado", [vid]);
+  await c.query("UPDATE ventas SET estado = 'anulada', anulada_en = now(), motivo_anulacion = $2 WHERE id = $1", [vid, motivo]);
+}
 
 ventas.post("/:id/anular", asyncHandler(async (req, res) => {
   if (!["administrador", "gerente"].includes(req.user.rol)) throw new HttpError(403, "Solo un administrador o gerente puede anular ventas");
   const vid = id.parse(req.params.id);
   const motivo = textoLibreReq(200, "El motivo").refine((v) => v.length >= 3, "Indica el motivo").parse(req.body?.motivo);
   const devolver = req.body?.devolver === true;
-  await tx(async (c) => {
-    const v = (await c.query("SELECT numero, estado FROM ventas WHERE id = $1 FOR UPDATE", [vid])).rows[0];
-    if (!v) throw new HttpError(404, "Venta no encontrada");
-    if (v.estado === "anulada") throw new HttpError(409, "La venta ya está anulada");
-    const entregadas = (await c.query(`SELECT 1 FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id WHERE i.venta_id = $1 AND o.estado = 'entregado'`, [vid])).rowCount;
-    if (entregadas) throw new HttpError(409, "No se puede anular: ya se entregaron lentes de esta venta");
-    const items = (await c.query("SELECT id, tipo, producto_id, expediente_id, cantidad FROM venta_items WHERE venta_id = $1", [vid])).rows;
-    for (const i of items) {
-      if (i.tipo === "producto")
-        await c.query(`INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,referencia_tipo,referencia_id,usuario_id,nota) VALUES ($1,'devolucion',$2,'venta',$3,$4,$5)`,
-          [i.producto_id, i.cantidad, vid, req.user.id, `Anulación de ${v.numero}`]);
-      else {
-        await c.query("UPDATE ordenes_lente SET estado = 'cancelado', actualizado_en = now() WHERE venta_item_id = $1", [i.id]);
-        await c.query("UPDATE expedientes SET estado = 'abierto' WHERE id = $1", [i.expediente_id]);
-      }
-    }
-    if (devolver) await c.query("UPDATE pagos SET anulado = true, nota = COALESCE(nota || ' | ', '') || 'Devuelto al anular la venta' WHERE venta_id = $1 AND NOT anulado", [vid]);
-    await c.query("UPDATE ventas SET estado = 'anulada', anulada_en = now(), motivo_anulacion = $2 WHERE id = $1", [vid, motivo]);
-    await auditar(req, "anular", "ventas", vid, { motivo, devolver }, c);
-  });
+  await tx((c) => anularVenta(c, vid, { motivo, devolver, usuarioId: req.user.id }));
   res.json({ data: { ok: true } });
 }));
 
 // Deshacer una anulación: vuelve a descontar el inventario y a activar las órdenes de lentes.
+export async function reactivarVenta(c, vid, usuarioId) {
+  const v = (await c.query("SELECT numero, estado FROM ventas WHERE id = $1 FOR UPDATE", [vid])).rows[0];
+  if (!v) throw new HttpError(404, "Venta no encontrada");
+  if (v.estado !== "anulada") throw new HttpError(409, "La venta no está anulada");
+  const items = (await c.query("SELECT id, tipo, producto_id, expediente_id, cantidad FROM venta_items WHERE venta_id = $1", [vid])).rows;
+  for (const i of items) {
+    if (i.tipo === "producto") {
+      const p = (await c.query("SELECT modelo, stock FROM productos WHERE id = $1 FOR UPDATE", [i.producto_id])).rows[0];
+      if (!p || p.stock < i.cantidad) throw new HttpError(409, `No hay stock suficiente de ${p?.modelo ?? "un producto"} para reactivar la venta`);
+    } else {
+      const e = (await c.query("SELECT numero, estado FROM expedientes WHERE id = $1 FOR UPDATE", [i.expediente_id])).rows[0];
+      if (!e || e.estado !== "abierto") throw new HttpError(409, `El expediente ${e?.numero ?? ""} ya se usó en otra venta`);
+    }
+  }
+  for (const i of items) {
+    if (i.tipo === "producto")
+      await c.query(`INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,referencia_tipo,referencia_id,usuario_id,nota) VALUES ($1,'venta',$2,'venta',$3,$4,$5)`,
+        [i.producto_id, -i.cantidad, vid, usuarioId, `Reactivación de ${v.numero}`]);
+    else {
+      await c.query("UPDATE ordenes_lente SET estado = 'solicitado', actualizado_en = now() WHERE venta_item_id = $1 AND estado = 'cancelado'", [i.id]);
+      await c.query("UPDATE expedientes SET estado = 'vendido', actualizado_en = now() WHERE id = $1", [i.expediente_id]);
+    }
+  }
+  await c.query(`UPDATE ventas SET estado = CASE WHEN pagado >= total THEN 'pagada' ELSE 'abierta' END, anulada_en = NULL, motivo_anulacion = NULL WHERE id = $1`, [vid]);
+}
+
 ventas.post("/:id/reactivar", asyncHandler(async (req, res) => {
   if (!["administrador", "gerente"].includes(req.user.rol)) throw new HttpError(403, "Solo un administrador o gerente puede reactivar ventas");
   const vid = id.parse(req.params.id);
-  await tx(async (c) => {
-    const v = (await c.query("SELECT numero, estado FROM ventas WHERE id = $1 FOR UPDATE", [vid])).rows[0];
-    if (!v) throw new HttpError(404, "Venta no encontrada");
-    if (v.estado !== "anulada") throw new HttpError(409, "La venta no está anulada");
-    const items = (await c.query("SELECT id, tipo, producto_id, expediente_id, cantidad FROM venta_items WHERE venta_id = $1", [vid])).rows;
-    for (const i of items) {
-      if (i.tipo === "producto") {
-        const p = (await c.query("SELECT modelo, stock FROM productos WHERE id = $1 FOR UPDATE", [i.producto_id])).rows[0];
-        if (!p || p.stock < i.cantidad) throw new HttpError(409, `No hay stock suficiente de ${p?.modelo ?? "un producto"} para reactivar la venta`);
-      } else {
-        const e = (await c.query("SELECT numero, estado FROM expedientes WHERE id = $1 FOR UPDATE", [i.expediente_id])).rows[0];
-        if (!e || e.estado !== "abierto") throw new HttpError(409, `El expediente ${e?.numero ?? ""} ya se usó en otra venta`);
-      }
-    }
-    for (const i of items) {
-      if (i.tipo === "producto")
-        await c.query(`INSERT INTO movimientos_inventario (producto_id,tipo,cantidad,referencia_tipo,referencia_id,usuario_id,nota) VALUES ($1,'venta',$2,'venta',$3,$4,$5)`,
-          [i.producto_id, -i.cantidad, vid, req.user.id, `Reactivación de ${v.numero}`]);
-      else {
-        await c.query("UPDATE ordenes_lente SET estado = 'solicitado', actualizado_en = now() WHERE venta_item_id = $1 AND estado = 'cancelado'", [i.id]);
-        await c.query("UPDATE expedientes SET estado = 'vendido', actualizado_en = now() WHERE id = $1", [i.expediente_id]);
-      }
-    }
-    await c.query(`UPDATE ventas SET estado = CASE WHEN pagado >= total THEN 'pagada' ELSE 'abierta' END, anulada_en = NULL, motivo_anulacion = NULL WHERE id = $1`, [vid]);
-    await auditar(req, "reactivar", "ventas", vid, null, c);
-  });
+  await tx((c) => reactivarVenta(c, vid, req.user.id));
   res.json({ data: { ok: true } });
 }));

@@ -1,9 +1,9 @@
+import { nube } from "../lib/nube.js";
 import { Link } from "react-router-dom";
 import { useApi, useTitle } from "../lib/hooks.js";
 import { useNegocio } from "../lib/store.js";
 import ProductCard from "../components/ProductCard.jsx";
 import Hero3D from "../components/Hero3D.jsx";
-import Galeria from "../components/Galeria.jsx";
 import InquiryForm from "../components/InquiryForm.jsx";
 import Fill from "../components/Fill.jsx";
 import GridSkeleton from "../components/Skeleton.jsx";
@@ -11,8 +11,22 @@ import { PromoCard } from "../components/WebCatalog.jsx";
 import { formatPrice } from "../lib/format.js";
 import { Icon, waLink } from "../components/Icons.jsx";
 import Reveal from "../components/Reveal.jsx";
+import Promo from "../components/Promo.jsx";
 import Redes from "../components/Redes.jsx";
 import { ErrorNote } from "../components/State.jsx";
+
+// Portada con foto propia, en lugar de las monturas en 3D.
+function Portada({ p }) {
+  return (
+    <section className="portada" style={{ backgroundImage: `linear-gradient(rgb(0 0 0 / ${p.oscuridad}%), rgb(0 0 0 / ${p.oscuridad}%)), url("${p.imagen}")` }}>
+      <div className="container">
+        <h1>{p.titulo || "Ve mejor, luce mejor"}</h1>
+        {p.texto && <p>{p.texto}</p>}
+        <div className="actions"><Link to="/catalogo" className="btn">{p.boton || "Ver monturas"}</Link><Link to="/contacto" className="btn btn--ghost">Agendar examen</Link></div>
+      </div>
+    </section>
+  );
+}
 
 export default function Home() {
   useTitle("");
@@ -29,7 +43,8 @@ export default function Home() {
 
   return (
     <>
-      <Hero3D />
+      {n?.tienda?.portada.modo === "imagen" && n.tienda.portada.imagen ? <Portada p={n.tienda.portada} /> : <Hero3D />}
+      <div className="container"><Promo /></div>
 
       {elegidos.length > 0 && (
         <section className="section">
@@ -90,7 +105,7 @@ export default function Home() {
         <section className="section">
           <div className="container about3">
             <Reveal className="about3__photo">
-              <img src={n?.aboutImage || "/img/optica/consultorio.webp"} alt="Recepción de Óptica 20/20 con su equipo y una paciente" style={{ objectPosition: "50% 30%" }} loading="lazy" decoding="async" width="900" height="1350" />
+              <img src={n?.aboutImage || nube("/img/optica/monturas.webp")} alt="Pared de monturas en exhibición en la óptica" style={{ objectPosition: "30% 50%" }} loading="lazy" decoding="async" width="900" height="1350" />
             </Reveal>
             <Reveal className="about3__text" delay={120}>
               <h2>Nosotros</h2>
@@ -106,8 +121,6 @@ export default function Home() {
         </section>
       )}
 
-      <Galeria texto="Fotos de nuestro local en Managua." />
-
       <section className="book">
         <div className="book__in">
           <Reveal className="book__text">
@@ -119,7 +132,7 @@ export default function Home() {
             </div>
           </Reveal>
           <figure className="book__foto">
-            <img src="/img/optica/optometrista.webp" alt="Optometrista de Óptica 20/20 frente a la cartilla de visión" loading="lazy" decoding="async" width="851" height="1035" />
+            <img src={nube("/img/optica/caja-de-pruebas.webp")} alt="Caja de lentes de prueba para el examen visual" loading="lazy" decoding="async" width="851" height="1035" />
           </figure>
         </div>
       </section>

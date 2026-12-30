@@ -6,6 +6,8 @@ import ProductCard from "../components/ProductCard.jsx";
 import GridSkeleton from "../components/Skeleton.jsx";
 import { ErrorNote } from "../components/State.jsx";
 import { GENDERS } from "../lib/format.js";
+import { useNegocio } from "../lib/store.js";
+import Promo from "../components/Promo.jsx";
 
 const SORTS = [
   ["relevancia", "Disponibles primero"],
@@ -16,6 +18,7 @@ const SORTS = [
 
 export default function Catalog() {
   useTitle("Catálogo");
+  const tienda = useNegocio()?.tienda;
   const [params, setParams] = useSearchParams();
   const categories = useApi("/catalog/categories");
   const facets = useApi("/catalog/facets");
@@ -77,8 +80,9 @@ export default function Catalog() {
 
   return (
     <section className="page page--head catalog-page">
-      <PageHead titulo="Catálogo">Monturas y lentes para elegir con calma. Pregunta por cualquiera en la óptica o por WhatsApp.</PageHead>
+      <PageHead titulo={tienda?.catalogo.titulo || "Catálogo"}>{tienda?.catalogo.texto || "Monturas y lentes para elegir con calma. Pregunta por cualquiera en la óptica o por WhatsApp."}</PageHead>
       <div className="container">
+        <Promo />
         <nav className="cats" aria-label="Categorías">
           <button type="button" aria-pressed={!filters.category} onClick={() => update({ category: "" })}>Todo</button>
           {categories.data?.map((c) => (

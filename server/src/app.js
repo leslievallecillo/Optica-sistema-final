@@ -4,12 +4,12 @@ import helmet from "helmet";
 import cors from "cors";
 import compression from "compression";
 import morgan from "morgan";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { env } from "./config/env.js";
-import { query } from "./db/pool.js";
+import { query, contexto } from "./db/pool.js";
 import { catalog } from "./modules/catalog.js";
 import { content } from "./modules/content.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
@@ -27,22 +27,23 @@ export function createApp() {
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'"],
-        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://api.fontshare.com"],
+        scriptSrc: ["'self'", "https://accounts.google.com/gsi/client"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://api.fontshare.com", "https://accounts.google.com/gsi/style"],
         fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.fontshare.com"],
         imgSrc: ["'self'", "data:", "https:"],
-        connectSrc: ["'self'"],
+        connectSrc: ["'self'", "https://accounts.google.com/gsi/"],
         objectSrc: ["'none'"],
-        frameSrc: ["https://www.google.com"],
+        frameSrc: ["https://www.google.com", "https://accounts.google.com/gsi/"],
         frameAncestors: ["'none'"],
       },
     },
     crossOriginResourcePolicy: { policy: "cross-origin" },
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },   // la ventana de Google
   }));
   app.use(compression());
   if (!env.isProd) app.use(morgan("dev"));
   app.use(cors({ origin: env.isProd ? false : env.clientOrigin, credentials: true }));
-  app.use("/api/admin/reportes/excel", express.json({ limit: "3mb" }));   // el reporte completo viaja en el cuerpo
+  app.use("/api/admin/exportar/excel", express.json({ limit: "3mb" }));   // el reporte completo viaja en el cuerpo
   app.use(express.json({ limit: "100kb" }));
 
   // Imágenes subidas de productos (se cachean en el navegador).
@@ -51,12 +52,15 @@ export function createApp() {
   const api = express.Router();
   api.use(rateLimit({ windowMs: 60_000, limit: 600, standardHeaders: true, legacyHeaders: false }));
   api.use(cargarSesion);
+  api.use((req, res, next) => contexto.run({ usuario: req.user?.id ?? null, ip: req.ip }, next));
   api.get("/health", async (req, res, next) => {
     try { await query("SELECT 1"); res.json({ status: "ok" }); } catch (e) { next(e); }
   });
   // Los envíos de formularios tienen un límite más estricto contra spam.
   api.use("/inquiries", rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false,
     message: { error: { message: "Demasiados envíos. Inténtalo de nuevo en unos minutos." } } }));
+  api.use("/seguimiento", rateLimit({ windowMs: 15 * 60_000, limit: 20, standardHeaders: true, legacyHeaders: false,
+    message: { error: { message: "Demasiadas consultas. Inténtalo de nuevo en unos minutos." } } }));
   api.use("/auth", auth);
   api.use("/admin", admin);
   api.use("/catalog", catalog);
