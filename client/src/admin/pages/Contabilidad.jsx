@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { fmtDate, money } from "../../lib/format.js";
-import { Button, Empty, ErrorBox, Field, Modal, PageHead, Pagination, Skeleton, erroresDe, useToast } from "../ui.jsx";
+import { Button, Empty, ErrorBox, FormMsg, Field, Modal, PageHead, Pagination, Skeleton, erroresDe, useToast } from "../ui.jsx";
 import { maskTexto } from "../../lib/validar.js";
 
 const CAT = { alquiler: "Alquiler", servicios: "Servicios básicos", salarios: "Salarios", transporte: "Transporte", publicidad: "Publicidad", mantenimiento: "Mantenimiento", impuestos: "Impuestos", otros: "Otros" };
@@ -123,7 +123,7 @@ function Gastos({ desde, hasta }) {
               <Field label="Monto" error={errs.monto}><input type="number" inputMode="decimal" min="0.01" max="100000000" step="0.01" value={form.monto} onChange={set("monto")} required /></Field>
               <Field label="Forma de pago"><select value={form.tipoPagoId} onChange={set("tipoPagoId")}>{cat.data?.tiposPago.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}</select></Field>
             </div>
-            {msg && !Object.keys(errs).length && <p className="field__error" role="alert">{msg}</p>}
+            <FormMsg msg={msg} errs={errs} />
             <div className="form-a__foot"><Button type="submit" busy={busy}>Guardar</Button><Button variant="ghost" onClick={() => setForm(null)}>Cancelar</Button></div>
           </form>
         </Modal>)}

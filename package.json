@@ -8,6 +8,7 @@
     "client"
   ],
   "scripts": {
+    "iniciar": "node scripts/iniciar.mjs",
     "correo": "node scripts/configurar-correo.mjs",
 
     "imagenes": "node scripts/configurar-imagenes.mjs",

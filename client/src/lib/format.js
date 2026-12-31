@@ -14,6 +14,7 @@ export const prettyModel = (s = "") =>
 // Fechas AAAA-MM-DD (sin zona horaria)
 export const fmtDate = (iso) => {
   if (!iso) return "";
+  if (String(iso).length > 10) iso = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Managua" }).format(new Date(iso));   // fecha con hora: el día de Managua
   const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("es-NI", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 };

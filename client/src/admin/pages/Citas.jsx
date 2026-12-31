@@ -74,7 +74,7 @@ export default function Citas() {
   const cat = useApi("/admin/catalogos");
   async function cambiar(id, estado) {
     if (estado === "cancelada" && !(await confirmar("¿Cancelar esta cita? El turno quedará libre."))) return;
-    try { await api(`/admin/citas/${id}`, { method: "PATCH", body: { estado } }); toast(estado === "cancelada" ? "Cita anulada correctamente" : "Cita actualizada correctamente"); reload(); } catch (x) { toast(x.message, "bad"); }
+    try { await api(`/admin/citas/${id}`, { method: "PATCH", body: { estado } }); toast(estado === "cancelada" ? "Cita cancelada: el turno quedó libre" : "Cita actualizada correctamente"); reload(); } catch (x) { toast(x.message, "bad"); }
   }
   const accion = useAccion(reload);
   const negocio = useNegocio()?.business_name;
@@ -95,15 +95,15 @@ export default function Citas() {
       {dias.map(([fecha, lista]) => (
         <section key={fecha} className="day"><h2 className="day__title">{fmtDateLong(fecha)}</h2>
           <div className="scroll-x">
-          <table className="table"><thead><tr><th>Hora</th><th>Cliente</th><th>Motivo</th><th>Atiende</th><th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
+          <div className="scroll-x"><table className="table"><thead><tr><th>Hora</th><th>Cliente</th><th>Motivo</th><th>Atiende</th><th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
             <tbody>{lista.map((c) => (
               <tr key={c.id}><td className="num">{c.hora}</td><td>{c.cliente}{c.telefono && <small className="sub">{c.telefono}</small>}</td><td>{c.motivo}</td><td>{c.profesional}</td><td><select aria-label={`Estado de la cita de ${c.cliente}`} value={c.estado} onChange={(e) => cambiar(c.id, e.target.value)}>
                   {[["programada", "Programada"], ["confirmada", "Confirmada"], ["atendida", "Atendida"], ["cancelada", "Cancelada"], ["no_asistio", "No asistió"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
                 <td className="acts">
                   {["programada", "confirmada"].includes(c.estado) && enlaceWhatsApp(c.telefono, "x") && <a className="abtn abtn--ghost" target="_blank" rel="noopener noreferrer"
                     href={enlaceWhatsApp(c.telefono, msgCita({ ...c, fecha }, negocio))}>WhatsApp</a>}
-                  {["cancelada", "programada", "confirmada"].includes(c.estado) && <Acciones anulado={c.estado === "cancelada"} onEditar={() => setEditada(c)} onAnular={() => cambiar(c.id, "cancelada")}
-                  onActivar={() => accion(`/admin/citas/${c.id}`, { metodo: "PATCH", cuerpo: { estado: "programada" }, hecho: "Cita activada" })} />}</td></tr>))}</tbody></table>
+                  {["cancelada", "programada", "confirmada"].includes(c.estado) && <Acciones anulado={c.estado === "cancelada"} onEditar={() => setEditada(c)}
+                  onActivar={() => accion(`/admin/citas/${c.id}`, { metodo: "PATCH", cuerpo: { estado: "programada" }, hecho: "Cita activada" })} />}</td></tr>))}</tbody></table></div>
           </div>
         </section>))}
       {editada && profs.data && <NuevaCita cita={editada} profesionales={profs.data} onClose={() => setEditada(null)} onSaved={() => { setEditada(null); reload(); }} />}

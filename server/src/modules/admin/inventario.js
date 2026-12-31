@@ -4,7 +4,7 @@ import { query, tx } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { normalizar, likePattern } from "../../utils/text.js";
 import { paginacion, metaPaginas, id } from "../../utils/http.js";
-import { codigoProducto, textoLibre, textoLibreReq, comoTexto } from "../../utils/validar.js";
+import { codigoProducto, textoCorto, textoCortoReq, textoLibre, textoLibreReq, comoTexto } from "../../utils/validar.js";
 import { permitir } from "../../middleware/auth.js";
 import { subidaImagen } from "../../utils/upload.js";
 
@@ -20,14 +20,14 @@ const COLS = `p.id, p.codigo, p.modelo, c.slug AS "categoriaSlug", c.nombre AS c
 const productoSchema = z.object({
   codigo: codigoProducto,      // vacío al crear: se asigna solo, siguiendo la secuencia de su categoría
   codigoAro: codigoProducto,   // el que trae el lente de fábrica (opcional)
-  modelo: textoLibreReq(120, "El modelo"),
+  modelo: textoCortoReq(120, "El modelo"),
   categoria: z.string().trim().min(1),
-  color: textoLibre(40, "El color"), material: textoLibre(40, "El material"), forma: textoLibre(40, "La forma"),
-  genero: z.enum(["mujer", "hombre", "unisex", "ninos"]).optional().nullable().transform((v) => v || null),
+  color: textoCorto(40, "El color"), material: textoCorto(40, "El material"), forma: textoCorto(40, "La forma"),
+  genero: z.preprocess((v) => v || null, z.enum(["mujer", "hombre", "unisex", "ninos"]).nullable()),   // "Sin definir" llega vacío
   descripcion: comoTexto(textoLibre(600, "La descripción")),
-  costo: z.coerce.number().min(0).default(0),
-  precioVenta: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().min(0).nullable()),
-  stockMinimo: z.coerce.number().int().min(0).default(0),
+  costo: z.coerce.number().min(0).max(10000000).default(0),
+  precioVenta: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().min(0).max(10000000).nullable()),
+  stockMinimo: z.coerce.number().int().min(0).max(100000).default(0),
   publicado: z.boolean().default(true),
 });
 

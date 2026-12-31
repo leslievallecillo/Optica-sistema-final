@@ -3,7 +3,7 @@ import { z } from "zod";
 import { query, tx } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { id } from "../../utils/http.js";
-import { nombreEmpresa, rucNI, telefonoNI, correoValido, direccion, textoLibre, textoLibreReq, comoTexto } from "../../utils/validar.js";
+import { nombreEmpresa, rucNI, telefonoNI, correoValido, direccion, textoCorto, textoLibre, textoLibreReq, comoTexto } from "../../utils/validar.js";
 import { permitir } from "../../middleware/auth.js";
 import { subidaImagen, hostingImagenes } from "../../utils/upload.js";
 import { tiendaSchema, leerTienda } from "../../utils/tienda.js";
@@ -116,7 +116,7 @@ config.post("/tienda/imagen", imgTienda.single("imagen"), asyncHandler(async (re
 const itemSchema = z.object({
   seccion: z.enum(["destacados", "promociones", "otros"]), titulo: textoLibreReq(100, "El título"),
   descripcion: comoTexto(textoLibre(400, "La descripción")), precio: z.preprocess((v) => (v === "" || v == null ? null : v), z.coerce.number().min(0).nullable()),
-  etiqueta: textoLibre(40, "La etiqueta"), orden: z.coerce.number().int().min(0).max(999).default(0), activo: z.boolean().default(true),
+  etiqueta: textoCorto(40, "La etiqueta"), orden: z.coerce.number().int().min(0).max(999).default(0), activo: z.boolean().default(true),
 });
 const COLS = `id, seccion, titulo, descripcion, precio::float AS precio, etiqueta, imagen_url AS "imagenUrl", orden, activo`;
 config.get("/catalogo-web", asyncHandler(async (req, res) => {

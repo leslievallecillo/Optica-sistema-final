@@ -21,7 +21,7 @@ export default function Ventas() {
   const abrir = (v, accion) => () => nav(`/admin/ventas/${v.id}?accion=${accion}`);
   return (
     <>
-      <PageHead title="Ventas" sub="Historial de ventas, saldos y estado de cobro."><Link className="abtn abtn--primary" to="/admin/ventas/nueva">Nueva venta</Link></PageHead>
+      <PageHead title="Historial de ventas" sub="Ventas, saldos y estado de cobro."><Link className="abtn abtn--primary" to="/admin/ventas/nueva">Nueva venta</Link></PageHead>
       <div className="toolbar">
         <Buscar value={texto} onChange={setTexto} placeholder="Cliente o número de venta" sugerencias={(data ?? []).flatMap((v) => [v.cliente, v.numero])} />
         <Field label="Estado"><select value={params.get("estado") ?? ""} onChange={(e) => set({ estado: e.target.value })}><option value="">Todas</option><option value="pendiente">Pendientes de pago</option><option value="parcial">Pago parcial</option><option value="pagada">Pagadas</option><option value="anulada">Anuladas</option></select></Field>

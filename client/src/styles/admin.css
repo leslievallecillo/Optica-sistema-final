@@ -1248,3 +1248,53 @@ a.abtn--success, a.abtn--success:visited { color: #fff; }
 /* Aviso antes de anular un cliente. */
 .shell .aviso-baja { margin: 0 0 var(--space-sm); padding: 10px 14px; border: 1px solid var(--a-line); border-radius: var(--a-radius); background: var(--a-sunk); font-size: var(--text-sm); }
 .shell .aviso-baja--mal { border-color: var(--a-bad); background: var(--a-bad-bg); }
+
+/* ── Agregar o editar un aro: datos por bloques, foto al lado y botones siempre a la vista ── */
+.producto__cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 14rem; gap: var(--space-lg); align-items: start; }
+.producto__datos { display: grid; gap: var(--space-lg); }
+.producto h3 { margin: 0; font-size: var(--text-md); }
+.bloque { display: grid; gap: var(--space-md); }
+.bloque + .bloque { padding-top: var(--space-lg); border-top: 1px solid var(--a-line); }
+.bloque p { margin: 0; }
+.producto__foto { display: grid; gap: var(--space-sm); position: sticky; top: 0; }
+.producto__foto .imgfield { display: grid; gap: var(--space-sm); margin: 0; }
+.producto__foto .imgfield__prev { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+.producto__foto .imgfield__ctl { justify-items: stretch; min-width: 0; }
+.producto__foto .imgfield__link { display: grid; margin: 0; }
+.modal__body .form-a__foot--fijo { position: sticky; bottom: calc(var(--space-lg) * -1); z-index: 2; margin: 0 calc(var(--space-lg) * -1) calc(var(--space-lg) * -1); padding: var(--space-sm) var(--space-lg); background: var(--a-surface); border-radius: 0 0 18px 18px; }
+.modal .modal__body .form-a__foot--fijo > p.form-msg.field__error { order: -1; flex: 1 0 100%; }
+.form-msg { margin: 0; }
+@media (max-width: 60rem) {
+  .producto__cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .producto__foto { position: static; padding-top: var(--space-lg); border-top: 1px solid var(--a-line); }
+}
+
+/* ── Tamaños: que ningún dato quede cortado en el celular ── */
+.shell .table input.mini[type="number"] { min-width: 5rem; }
+.shell .table input.mini--w[type="number"] { min-width: 7.5rem; }
+.shell .table td select { min-width: 9.25rem; }
+.shell .table td > input[type="date"] { min-width: 9.25rem; }
+.modal .scroll-x { margin-top: var(--space-xs); }
+.ajuste .field { flex: 1 1 10rem; }
+.ajuste .field + .field { flex: 3 1 14rem; }
+@media (max-width: 40rem) {
+  .toolbar > .field { flex: 1 1 100%; }
+  .caja__fila { grid-template-columns: minmax(0, 1fr) 8rem; }
+  .shell .caja__fila select { min-width: 9.5rem; max-width: none; }
+}
+
+/* ── Misma medida en todos los módulos ── */
+/* Venta, cotización y compra: columnas y títulos iguales */
+.shell .venta.cotizador { grid-template-columns: minmax(0, 1fr) 22rem; }
+.shell .cotizador .panel h2 { margin: 0 0 var(--space-md); padding: 0; border: 0; }
+.shell .venta__main { display: grid; gap: var(--space-md); align-content: start; }
+.shell .venta__main > .panel { margin: 0; }
+@media (max-width: 60rem) { .shell .venta, .shell .venta.cotizador { grid-template-columns: minmax(0, 1fr); } }
+/* El título del bloque va dentro del panel, no montado en el borde */
+.shell fieldset.panel > legend { float: left; width: 100%; padding: 0; margin: 0 0 var(--space-md); font-size: var(--text-lg); }
+.shell fieldset.panel > legend + * { clear: both; }
+/* La columna de botones mide lo mismo en todas las tablas */
+.shell .table td.acts { width: 1%; }
+/* Aire parejo entre los campos de un mismo panel */
+.shell .venta__main > .panel > * + .grid-2 { margin-top: var(--space-sm); }
+.shell .venta__main > .panel > h2 + .grid-2 { margin-top: 0; }

@@ -37,7 +37,7 @@ const RUTAS = [
   ["/admin/compras/nueva", "plus"], ["/admin/compras", "bag"], ["/admin/proveedores", "truck"],
   ["/admin/inventario/categorias", "tag"], ["/admin/inventario/kardex", "doc"], ["/admin/inventario", "box"],
   ["/admin/caja", "cash"], ["/admin/estadisticas", "chart"], ["/admin/dashboard", "chart"], ["/admin/reportes", "doc"],
-  ["/admin/config/tienda", "sliders"], ["/admin/config/catalogo-web", "globe"], ["/admin/config", "sliders"], ["/admin/consultas", "mail"],
+  ["/admin/config/tienda", "sliders"], ["/admin/publicar", "globe"], ["/admin/config", "sliders"],
   ["/admin/usuarios", "users"], ["/admin/sesiones", "key"], ["/admin/auditoria", "shield"], ["/admin/perfil", "user"],
 ];
 export const iconoDe = (ruta) => RUTAS.find(([r]) => ruta === r || ruta.startsWith(`${r}/`))?.[1] ?? "home";

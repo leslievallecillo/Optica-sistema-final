@@ -23,16 +23,15 @@ const Estadisticas = page(() => import("./pages/Estadisticas.jsx"));
 const Entregas = page(() => import("./pages/Entregas.jsx"));
 const Inventario = page(() => import("./pages/Inventario.jsx"));
 const Compras = page(() => import("./pages/Compras.jsx"));
-const Dashboard = page(() => import("./pages/Dashboard.jsx"));
+const CompraNueva = page(() => import("./pages/Compras.jsx").then((m) => ({ default: m.CompraNueva })));
 const Sistema = page(() => import("./pages/Sistema.jsx"));
 const Reportes = page(() => import("./pages/Reportes.jsx"));
 const Catalogos = page(() => import("./pages/Catalogos.jsx"));
 const Empresa = page(() => import("./pages/Empresa.jsx"));
-const CatalogoWeb = page(() => import("./pages/CatalogoWeb.jsx"));
+const Publicar = page(() => import("./pages/CatalogoWeb.jsx"));
 const Perfil = page(() => import("./pages/Perfil.jsx"));
 const Caja = page(() => import("./pages/Caja.jsx"));
 const Cotizador = page(() => import("./pages/Cotizador.jsx"));
-const Tienda = page(() => import("./pages/Tienda.jsx"));
 const Cotizaciones = page(() => import("./pages/Cotizaciones.jsx"));
 const CotizacionDetalle = page(() => import("./pages/CotizacionDetalle.jsx"));
 
@@ -75,9 +74,7 @@ const MENU = [
     { to: "/admin/config/empresa", label: "Datos de la empresa", modulo: "configuracion" },
     { to: "/admin/config/tipos-documento", label: "Tipos de documento", modulo: "configuracion" },
     { to: "/admin/config/tipos-pago", label: "Tipos de pago", modulo: "configuracion" },
-    { to: "/admin/config/tienda", label: "Personalizar tienda", modulo: "configuracion" },
-    { to: "/admin/config/catalogo-web", label: "Catálogo web", modulo: "configuracion" },
-    { to: "/admin/consultas", label: "Mensajes del sitio", modulo: "consultas" },
+    { to: "/admin/publicar", label: "Publicar en el sitio", modulo: "configuracion" },
   ] },
   { label: "Seguridad", icon: "shield", hijos: [
     { to: "/admin/usuarios", label: "Usuarios", modulo: "usuarios" },
@@ -189,7 +186,7 @@ export default function AdminApp() {
           <Route element={<Shell />}>
             <Route index element={<Inicio />} />
             <Route path="perfil" element={<Perfil />} />
-            <Route path="dashboard" element={g("dashboard", <Dashboard />)} />
+            <Route path="dashboard" element={<Navigate to="/admin/estadisticas" replace />} />
             <Route path="clientes" element={g("clientes", <Clientes />)} />
             <Route path="clientes/nuevo-expediente" element={g("expedientes", <ExpedienteForm />)} />
             <Route path="expedientes" element={g("expedientes", <Expedientes />)} />
@@ -209,9 +206,9 @@ export default function AdminApp() {
             <Route path="entregas" element={g("entregas", <Entregas vista="entregas" />)} />
             <Route path="garantias" element={g("entregas", <Entregas vista="garantias" />)} />
             <Route path="reclamos" element={g("entregas", <Entregas vista="reclamos" />)} />
-            <Route path="compras" element={g("compras", <Compras vista="historial" />)} />
-            <Route path="compras/nueva" element={g("compras", <Compras vista="nueva" />)} />
-            <Route path="proveedores" element={g("compras", <Compras vista="proveedores" />)} />
+            <Route path="compras" element={g("compras", <Compras key="historial" vista="historial" />)} />
+            <Route path="compras/nueva" element={g("compras", <CompraNueva />)} />
+            <Route path="proveedores" element={g("compras", <Compras key="proveedores" vista="proveedores" />)} />
             <Route path="inventario" element={g("inventario", <Inventario />)} />
             <Route path="inventario/categorias" element={g("configuracion", <Catalogos tipo="categorias" />)} />
             <Route path="inventario/kardex" element={g("reportes", <Reportes vista="kardex" />)} />
@@ -219,9 +216,8 @@ export default function AdminApp() {
             <Route path="config/empresa" element={g("configuracion", <Empresa />)} />
             <Route path="config/tipos-documento" element={g("configuracion", <Catalogos tipo="tipos-documento" />)} />
             <Route path="config/tipos-pago" element={g("configuracion", <Catalogos tipo="tipos-pago" />)} />
-            <Route path="config/tienda" element={g("configuracion", <Tienda />)} />
-            <Route path="config/catalogo-web" element={g("configuracion", <CatalogoWeb />)} />
-            <Route path="consultas" element={g("consultas", <Sistema vista="consultas" />)} />
+            <Route path="publicar" element={g("configuracion", <Publicar />)} />
+            <Route path="config/catalogo-web" element={<Navigate to="/admin/publicar" replace />} />
             <Route path="usuarios" element={g("usuarios", <Sistema vista="usuarios" />)} />
             <Route path="sesiones" element={g("usuarios", <Sistema vista="sesiones" />)} />
             <Route path="auditoria" element={g("auditoria", <Sistema vista="auditoria" />)} />

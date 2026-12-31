@@ -1,10 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api } from "../../lib/api.js";
-import { confirmar } from "../Alertas.jsx";
 import { useApi, useDebounced, useTitle } from "../../lib/hooks.js";
 import { fmtDate, money } from "../../lib/format.js";
-import { Badge, Empty, ErrorBox, Field, PageHead, Pagination, Skeleton, useToast } from "../ui.jsx";
+import { Badge, Empty, ErrorBox, Field, PageHead, Pagination, Skeleton } from "../ui.jsx";
 import { Buscar } from "../Buscar.jsx";
 import { Acciones, useAccion } from "../Acciones.jsx";
 
@@ -12,14 +10,9 @@ export const ESTADO_COT = { vigente: ["ok", "Vigente"], vencida: ["warn", "Venci
 
 export default function Cotizaciones() {
   useTitle("Cotizaciones");
-  const toast = useToast();
   const [texto, setTexto] = useState(""); const q = useDebounced(texto);
   const [estado, setEstado] = useState(""); const [page, setPage] = useState(1);
   const { data, meta, error, loading, reload } = useApi(`/admin/cotizaciones?${new URLSearchParams({ page, ...(q && { q }), ...(estado && { estado }) })}`);
-  async function anular(x) {
-    if (!(await confirmar(`¿Anular la cotización ${x.numero}?`))) return;
-    try { await api(`/admin/cotizaciones/${x.id}/anular`, { method: "POST", body: {} }); toast("Cotización anulada"); reload(); } catch (e) { toast(e.message, "bad"); }
-  }
   const accion = useAccion(reload);
   const nav = useNavigate();
   const editable = (x) => ["vigente", "vencida"].includes(x.estado);
@@ -37,7 +30,7 @@ export default function Cotizaciones() {
           <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Válida hasta</th><th className="r">Total</th><th>Estado</th><th><span className="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>{data.map((x) => <tr key={x.id}><td><Link to={`/admin/cotizaciones/${x.id}`}>{x.numero}</Link></td><td>{fmtDate(x.fecha)}</td><td>{x.cliente}</td><td>{fmtDate(x.validaHasta)}</td>
             <td className="r num">{money(x.total)}</td><td><Badge tone={ESTADO_COT[x.estado][0]}>{ESTADO_COT[x.estado][1]}</Badge></td>
-            <td className="acts">{x.estado !== "anulada" && <Link className="abtn abtn--ghost" to={`/admin/cotizaciones/${x.id}?imprimir=1`}>Imprimir</Link>}{(editable(x) || x.estado === "anulada") && <Acciones anulado={x.estado === "anulada"} onEditar={() => nav(`/admin/cotizaciones/${x.id}/editar`)} onAnular={() => anular(x)} onActivar={() => accion(`/admin/cotizaciones/${x.id}/activar`, { hecho: "Cotización activada" })} />}</td></tr>)}</tbody>
+            <td className="acts">{x.estado !== "anulada" && <Link className="abtn abtn--ghost" to={`/admin/cotizaciones/${x.id}?imprimir=1`}>Imprimir</Link>}{(editable(x) || x.estado === "anulada") && <Acciones anulado={x.estado === "anulada"} onEditar={() => nav(`/admin/cotizaciones/${x.id}/editar`)} onActivar={() => accion(`/admin/cotizaciones/${x.id}/activar`, { hecho: "Cotización activada" })} />}</td></tr>)}</tbody>
         </table></div>))}
       <Pagination meta={meta} onPage={setPage} />
     </>

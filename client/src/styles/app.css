@@ -635,3 +635,11 @@ li.reveal:nth-child(4n+4) { transition-delay: 150ms; }
 .mp__pasos li[data-hecho="true"] .mp__ico { border-color: oklch(0.55 0.1 155); background: oklch(0.55 0.1 155); color: #fff; }
 .mp__pasos li[aria-current="step"] .mp__ico { box-shadow: 0 0 0 7px color-mix(in srgb, oklch(0.55 0.1 155) 28%, transparent); }
 .mp__fecha { margin: 14px 0 0; text-align: center; font-weight: 600; }
+
+/* ── Carruseles de la portada y publicaciones del catálogo ── */
+.carousel--tres .carousel__slide > * { height: 100%; }
+.carousel__slide:nth-child(3n+2) > .pick { --tinte: var(--tinte-2); }
+.carousel__slide:nth-child(3n+3) > .pick { --tinte: var(--tinte-3); }
+@media (min-width: 768px) { .site .carousel--tres .carousel__track { grid-auto-columns: calc((100% - 32px) / 3); gap: 16px; } }
+.publicados { margin-top: 48px; }
+.publicados > h2 { margin-bottom: 16px; }

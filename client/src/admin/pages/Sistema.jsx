@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { api } from "../../lib/api.js";
 import { useApi, useDebounced, useTitle } from "../../lib/hooks.js";
 import { fmtDate } from "../../lib/format.js";
-import { Badge, Button, Empty, ErrorBox, Field, Modal, PageHead, Pagination, Skeleton, erroresDe, useToast, Campo, KpiIcon, Persona } from "../ui.jsx";
-import { maskLetras, maskCorreo, errNombre, errCorreo } from "../../lib/validar.js";
+import { Badge, Button, Empty, ErrorBox, FormMsg, Field, Modal, PageHead, Pagination, Skeleton, erroresDe, useToast, Campo, KpiIcon, Persona } from "../ui.jsx";
+import { maskNombre, maskCorreo, errNombre, errCorreo } from "../../lib/validar.js";
 import { Buscar, useFiltro } from "../Buscar.jsx";
-import Mensajes from "../Mensajes.jsx";
 import { confirmar } from "../Alertas.jsx";
 import { Acciones, useAccion } from "../Acciones.jsx";
 
@@ -26,13 +25,13 @@ function FormUsuario({ usuario, onClose, onSaved }) {
   return (
     <Modal title={usuario ? "Editar usuario" : "Nuevo usuario"} onClose={onClose}>
       <form className="form-a" onSubmit={guardar}>
-        <div className="grid-2"><Campo label="Nombres" required value={d.nombres} onChange={setV("nombres")} mask={maskLetras} check={(v) => errNombre(v, 1)} error={errs.nombres} maxLength={60} /><Campo label="Apellidos" required value={d.apellidos} onChange={setV("apellidos")} mask={maskLetras} check={(v) => errNombre(v, 1)} error={errs.apellidos} maxLength={60} /></div>
+        <div className="grid-2"><Campo label="Nombres" required value={d.nombres} onChange={setV("nombres")} mask={maskNombre} check={(v) => errNombre(v, 1)} error={errs.nombres} maxLength={60} /><Campo label="Apellidos" required value={d.apellidos} onChange={setV("apellidos")} mask={maskNombre} check={(v) => errNombre(v, 1)} error={errs.apellidos} maxLength={60} /></div>
         <Campo label="Correo" required type="email" value={d.email} onChange={setV("email")} mask={maskCorreo} check={errCorreo} error={errs.email} maxLength={120} />
         <Field label="Rol"><select value={d.rol} onChange={set("rol")}>{ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
         <Field label={usuario ? "Nueva contraseña (opcional)" : "Contraseña inicial"} error={errs.password} hint="Mínimo 10 caracteres, letras y números. Deberá cambiarla al entrar.">
           <input type="password" autoComplete="new-password" value={d.password} onChange={set("password")} required={!usuario} /></Field>
         {usuario && <label className="check"><input type="checkbox" checked={d.activo} onChange={set("activo")} /> Usuario activo</label>}
-        {msg && !Object.keys(errs).length && <p className="field__error" role="alert">{msg}</p>}
+        <FormMsg msg={msg} errs={errs} />
         <div className="form-a__foot"><Button type="submit" busy={busy}>Guardar</Button><Button variant="ghost" onClick={onClose}>Cancelar</Button></div>
       </form>
     </Modal>
@@ -124,6 +123,6 @@ function Auditoria() {
 }
 
 export default function Sistema({ vista }) {
-  useTitle({ usuarios: "Usuarios", sesiones: "Sesiones activas", auditoria: "Auditoría", consultas: "Mensajes" }[vista]);
-  return vista === "usuarios" ? <Usuarios /> : vista === "sesiones" ? <Sesiones /> : vista === "auditoria" ? <Auditoria /> : <Mensajes />;
+  useTitle({ usuarios: "Usuarios", sesiones: "Sesiones activas", auditoria: "Auditoría" }[vista]);
+  return vista === "usuarios" ? <Usuarios /> : vista === "sesiones" ? <Sesiones /> : <Auditoria />;
 }

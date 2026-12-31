@@ -10,7 +10,6 @@ import { msgCita, msgCobro, msgRenovacion, msgSeguimiento, sinNegrita } from "..
 import { useNegocio } from "../../lib/store.js";
 
 const fechaLarga = () => { const t = new Date().toLocaleDateString("es-NI", { weekday: "long", day: "numeric", month: "long" }); return t[0].toUpperCase() + t.slice(1); };
-import { Anillo, Area } from "../Graficas.jsx";
 import Icon from "../Icon.jsx";
 
 const Wa = ({ tel, texto, etiqueta = "WhatsApp" }) => { const u = enlaceWhatsApp(tel, texto); return u ? <a className="tb__btn" href={u} target="_blank" rel="noopener noreferrer">{etiqueta}</a> : null; };
@@ -51,12 +50,6 @@ export default function Inicio() {
   ].filter(([k]) => data[k]) : [];
   const activa = trabajo.find(([k]) => k === pestana) ?? trabajo[0];
 
-  const meses = data?.ventasMes;
-  // De todo lo vendido en el año, cuánto ya entró y cuánto falta por cobrar.
-  const vendido = meses?.reduce((s, m) => s + m.monto, 0) ?? 0;
-  const porCobrar = data?.porCobrar ?? 0;
-  const cartera = [{ etiqueta: "Cobrado", monto: Math.max(0, vendido - porCobrar) }, { etiqueta: "Por cobrar", monto: porCobrar }];
-
   const sinCuadrar = data?.avisos?.find((a) => a.clave === "caja")?.cantidad;
   const varios = (n, uno, muchos) => `${n} ${n === 1 ? uno : muchos}`;
   // Cada tarjeta: destino, título, icono, cifra, detalle y texto del enlace. Solo las que el rol puede abrir.
@@ -84,11 +77,6 @@ export default function Inicio() {
               <span className="kp__ir">{ir}<Icon name="arrow" size={15} /></span>
             </Link>))}
         </div>
-        {meses && (
-          <div className="dk-fila">
-            <Area titulo="Ventas por mes" sub="Últimos 12 meses" filas={meses} extra={<p className="ar__total">{money(meses.reduce((s, m) => s + m.monto, 0))}</p>} />
-            <Anillo titulo="Cartera" sub="De lo vendido en los últimos 12 meses" filas={cartera} />
-          </div>)}
         <div className="dk-fila">
           {activa && (
             <section className="tb" aria-label="Trabajo en curso">

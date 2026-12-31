@@ -23,7 +23,6 @@ const ESTADOS = [["activas", "En curso"], ["taller", "En taller"], ["solicitado"
 
 function AccionReclamo({ r, accion }) {
   return <td className="acts"><Acciones anulado={r.anulado}
-    onAnular={() => accion(`/admin/entregas/reclamos/${r.id}/anular`, { pregunta: "¿Anular este reclamo?", hecho: "Reclamo anulado" })}
     onActivar={() => accion(`/admin/entregas/reclamos/${r.id}/activar`, { hecho: "Reclamo activado" })} /></td>;
 }
 
@@ -95,10 +94,6 @@ export default function Entregas({ vista = "entregas" }) {
     if (!fechaEstimada || fechaEstimada === o.fechaEstimada?.slice(0, 10)) return;
     try { await api(`/admin/entregas/${o.id}`, { method: "PATCH", body: { fechaEstimada } }); toast("Fecha de entrega guardada"); ord.reload(); } catch (x) { toast(x.message, "bad"); }
   }
-  async function cancelar(o) {
-    if (!(await confirmar("¿Anular esta orden de lente?"))) return;
-    try { await api(`/admin/entregas/${o.id}`, { method: "PATCH", body: { estado: "cancelado" } }); toast("Orden anulada correctamente"); ord.reload(); } catch (x) { toast(x.message, "bad"); }
-  }
   return (
     <>
       <PageHead title={TITULOS[vista][0]} sub={TITULOS[vista][1]} />
@@ -121,7 +116,6 @@ export default function Entregas({ vista = "entregas" }) {
                 <td><EstadoBadge estado={o.estado} /></td>
                 <td className="acts acts--wrap">{SIGUIENTE[o.estado] && <BotonCorreo de="orden" id={o.id} cliente={o.cliente} asunto="Sus lentes, Óptica 2020" mensaje={sinNegrita(aviso(o, negocio))}>Correo</BotonCorreo>}{enlaceWhatsApp(o.telefono, aviso(o, negocio)) && SIGUIENTE[o.estado] && <a className="abtn abtn--ghost" href={enlaceWhatsApp(o.telefono, aviso(o, negocio))} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
                   {SIGUIENTE[o.estado] && <Button variant="success-soft" onClick={() => avanzar(o)}>{SIGUIENTE[o.estado][1]}</Button>}
-                  {SIGUIENTE[o.estado] && <Button variant="danger-soft" onClick={() => cancelar(o)}>Anular</Button>}
                   {o.estado === "cancelado" && <Button variant="success-soft" onClick={() => accion(`/admin/entregas/${o.id}/activar`, { hecho: "Orden activada" })}>Activar</Button>}</td></tr>))}</tbody></table></div>))}
       </> : <>
         <div className="toolbar"><Buscar value={filG.texto} onChange={filG.setTexto} sugerencias={filG.sugerencias} /></div>
@@ -132,7 +126,6 @@ export default function Entregas({ vista = "entregas" }) {
             <tbody>{filG.visibles.map((g) => <tr key={g.id}><td>{g.cliente}</td><td>{g.expediente}</td><td>{fmtDate(g.fechaInicio)} al {fmtDate(g.fechaFin)}</td><td><EstadoBadge estado={g.estado} /></td><td className="r num">{g.reclamos}</td>
               <td className="acts"><Button variant="ghost" onClick={() => setRec(g)}>Reclamos</Button><Acciones anulado={g.estado === "anulada"}
                 onEditar={() => setVence({ id: g.id, cliente: g.cliente, inicio: g.fechaInicio.slice(0, 10), fecha: g.fechaFin.slice(0, 10) })}
-                onAnular={() => accion(`/admin/entregas/garantias/${g.id}`, { metodo: "PATCH", cuerpo: { estado: "anulada" }, pregunta: `¿Anular la garantía de ${g.cliente}?`, hecho: "Garantía anulada" })}
                 onActivar={() => accion(`/admin/entregas/garantias/${g.id}`, { metodo: "PATCH", cuerpo: { estado: "vigente" }, hecho: "Garantía activada" })} /></td></tr>)}</tbody></table></div>))}
       </>}
       </>}

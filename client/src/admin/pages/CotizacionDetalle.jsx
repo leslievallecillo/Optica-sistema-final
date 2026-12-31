@@ -10,7 +10,6 @@ import { Badge, Button, ErrorBox, PageHead, Skeleton, useToast } from "../ui.jsx
 import { enlaceWhatsApp } from "../../lib/whatsapp.js";
 import BotonCorreo from "../BotonCorreo.jsx";
 import { ESTADO_COT } from "./Cotizaciones.jsx";
-import { confirmar } from "../Alertas.jsx";
 import "../imprimir.css";
 import { msgCotizacion, sinNegrita } from "../mensajes.js";
 
@@ -38,10 +37,6 @@ export default function CotizacionDetalle() {
   const texto = msgCotizacion(q, negocio, fmtDate(q.validaHasta));
   const wa = enlaceWhatsApp(q.telefono, texto);
 
-  async function anular() {
-    if (!(await confirmar(`¿Anular la cotización ${q.numero}?`))) return;
-    try { await api(`/admin/cotizaciones/${q.id}/anular`, { method: "POST", body: {} }); toast("Cotización anulada"); reload(); } catch (x) { toast(x.message, "bad"); }
-  }
   const [tono, etiqueta] = ESTADO_COT[q.estado];
   return (
     <>
@@ -52,8 +47,7 @@ export default function CotizacionDetalle() {
           {q.clienteId && q.estado !== "anulada" && <BotonCorreo de="cotizacion" id={q.id} cliente={q.cliente} asunto={`Su cotización ${q.numero}, ${negocio}`} mensaje={sinNegrita(texto)} />}
           {wa && q.estado !== "anulada" && <a className="abtn abtn--success" href={wa} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>}
           {q.estado === "vigente" && <Button variant="ghost" onClick={() => nav(`/admin/ventas/nueva?cotizacion=${q.id}`)}>Convertir en venta</Button>}
-          {["vigente", "vencida"].includes(q.estado) && <><Link className="abtn abtn--ghost" to={`/admin/cotizaciones/${q.id}/editar`}>Modificar</Link>
-            <Button variant="ghost" onClick={anular}>Anular</Button></>}
+          {["vigente", "vencida"].includes(q.estado) && <Link className="abtn abtn--ghost" to={`/admin/cotizaciones/${q.id}/editar`}>Modificar</Link>}
           {q.estado === "anulada" && <Button variant="success-soft" onClick={async () => { try { await api(`/admin/cotizaciones/${q.id}/activar`, { method: "POST", body: {} }); toast("Cotización activada"); reload(); } catch (x) { toast(x.message, "bad"); } }}>Activar</Button>}
           {q.ventaId && <Link className="abtn abtn--ghost" to={`/admin/ventas/${q.ventaId}`}>Ver la venta</Link>}
           <Link className="abtn abtn--ghost" to="/admin/cotizaciones">Volver</Link>

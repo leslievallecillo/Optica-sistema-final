@@ -9,7 +9,7 @@ const PARTICULAS = new Set(["de", "del", "la", "las", "los", "y", "e"]);
 
 export const opcional = (esquema) => z.preprocess((v) => { const t = typeof v === "string" ? v.trim() : v; return t === "" || t == null ? undefined : t; }, esquema.optional()).transform((v) => v ?? null);
 const limpiar = (s) => s.normalize("NFC").replace(/\s+/g, " ").trim();
-const repetido = (s) => /(.)\1{2,}/i.test(s);    // tres iguales seguidas: "aaa", "!!!"
+const repetido = (s) => /([^\d\s.])\1{2,}/i.test(s);    // tres iguales seguidas: "aaa", "!!!" (1000 y los puntos suspensivos sí valen)
 
 // ───── Cédula ─────
 export function revisarCedula(texto, { hoy = new Date() } = {}) {
@@ -53,7 +53,7 @@ export const telefonoNI = opcional(z.string().superRefine((v, ctx) => { const r 
 // ───── Correo ─────
 export const correoValido = opcional(z.string().max(120, "El correo es demasiado largo").superRefine((v, ctx) => {
   const t = v.toLowerCase();
-  if (!/^[a-z0-9]+([._-][a-z0-9]+)*@([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,10}$/.test(t)) ctx.addIssue({ code: "custom", message: "Escribe un correo válido, por ejemplo nombre@dominio.com" });
+  if (!/^[a-z0-9]+([._+-][a-z0-9]+)*@([a-z0-9]+(-[a-z0-9]+)*\.)+[a-z]{2,10}$/.test(t)) ctx.addIssue({ code: "custom", message: "Escribe un correo válido, por ejemplo nombre@dominio.com" });
 }).transform((v) => v.toLowerCase()));
 
 // ───── Nombres de personas ─────
@@ -82,15 +82,23 @@ export const direccion = opcional(z.string().transform(limpiar).superRefine((v, 
   if (v.length < 8) return mal("Escribe la dirección completa (barrio o colonia, calle, referencia)");
   if (v.length > 200) return mal("La dirección es demasiado larga");
   if (!new RegExp(`^[${LETRA}0-9][${LETRA}0-9 .,#°º/-]*$`).test(v)) return mal("La dirección solo puede llevar letras, números y los signos . , # - /");
-  if (!new RegExp(`[${LETRA}]{3}`).test(v) || /[.,#/-]{2,}/.test(v) || repetido(v)) return mal("La dirección parece mal escrita");
+  if (!new RegExp(`[${LETRA}]{3}`).test(v) || /([.,#/-])\1|[#/-]{2,}/.test(v) || repetido(v)) return mal("La dirección parece mal escrita");
 }));
 // Texto libre de uso general (motivos, notas, conceptos): letras, números y puntuación común, sin símbolos raros.
 export const textoLibre = (max = 200, etiqueta = "El texto") => opcional(z.string().transform(limpiar).superRefine((v, ctx) => {
   const mal = (message) => ctx.addIssue({ code: "custom", message });
   if (v.length > max) return mal(`${etiqueta} no puede pasar de ${max} caracteres`);
-  if (!new RegExp(`^[${LETRA}0-9][${LETRA}0-9 .,;:()#%/¿?¡!-]*$`).test(v)) return mal(`${etiqueta} tiene símbolos que no se aceptan`);
+  if (!new RegExp(`^[${LETRA}0-9¿¡("'#$+-][${LETRA}0-9 .,;:()#%/¿?¡!"'&+$°º_@-]*$`).test(v)) return mal(`${etiqueta} tiene símbolos que no se aceptan`);
   if (!new RegExp(`[${LETRA}]{2}`).test(v) || repetido(v)) return mal(`${etiqueta} parece mal escrito`);
 }));
+// Datos cortos de un producto y etiquetas del catálogo: "J Y L", "B52", "1001", "Negro/Dorado", "2x1", "-15 %".
+export const textoCorto = (max = 40, etiqueta = "El dato") => opcional(z.string().transform(limpiar).superRefine((v, ctx) => {
+  const mal = (message) => ctx.addIssue({ code: "custom", message });
+  if (v.length > max) return mal(`${etiqueta} no puede pasar de ${max} caracteres`);
+  if (!new RegExp(`^[${LETRA}0-9 .,()#%/&+'"°-]+$`).test(v)) return mal(`${etiqueta} tiene símbolos que no se aceptan`);
+  if (!new RegExp(`[${LETRA}0-9]`).test(v)) return mal(`${etiqueta} debe llevar letras o números`);
+}));
+export const textoCortoReq = (max = 40, etiqueta = "El dato") => textoCorto(max, etiqueta).refine((v) => v != null, `${etiqueta} es obligatorio`);
 export const textoLibreReq = (max = 200, etiqueta = "El texto") => textoLibre(max, etiqueta).refine((v) => v != null, `${etiqueta} es obligatorio`);
 // Observaciones: solo letras y un espacio entre palabras.
 export const soloLetras = (max = 500, etiqueta = "El texto") => opcional(z.string().transform(limpiar).superRefine((v, ctx) => {
@@ -101,7 +109,7 @@ export const soloLetras = (max = 500, etiqueta = "El texto") => opcional(z.strin
 }));
 // RUC nicaragüense: letra J (persona jurídica) o número de cédula + 13 dígitos, 14 caracteres en total.
 export const rucNI = opcional(z.string().transform((v) => v.toUpperCase().replace(/[\s-]/g, "")).superRefine((v, ctx) => {
-  if (!/^[A-Z]?\d{13}[A-Z0-9]?$/.test(v) || v.length < 13 || v.length > 14) ctx.addIssue({ code: "custom", message: "El RUC tiene 14 caracteres: una letra J seguida de 13 números" });
+  if (!/^([A-Z]\d{13}|\d{13}[A-Z0-9])$/.test(v)) ctx.addIssue({ code: "custom", message: "El RUC tiene 14 caracteres: una letra J seguida de 13 números" });
 }));
 export const codigoProducto = opcional(z.string().transform((v) => v.toUpperCase().replace(/\s+/g, "")).refine((v) => /^[A-Z0-9][A-Z0-9-]{1,29}$/.test(v), "El código solo puede llevar letras, números y guion"));
 export const comoTexto = (esquema) => esquema.transform((v) => v ?? "");

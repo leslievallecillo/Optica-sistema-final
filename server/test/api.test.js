@@ -97,8 +97,8 @@ test("expedientes: llenar el examen y rechazar medidas fuera de rango", async ()
   assert.equal(Number((await uno("SELECT od_esf FROM expedientes WHERE id=$1", [expedienteId])).od_esf), -1.5);
   assert.equal(bien(await admin("GET", `/admin/expedientes?clienteId=${clienteId}`)).length, 1);
   const otro = bien(await admin("POST", "/admin/expedientes", exp), 201);
-  bien(await admin("DELETE", `/admin/expedientes/${otro.id}`));
-  mal(await admin("PUT", `/admin/expedientes/${otro.id}`, exp), 409, /anulado/);
+  mal(await admin("DELETE", `/admin/expedientes/${otro.id}`), 404);   // los expedientes no se anulan
+  assert.equal((await uno("SELECT estado FROM expedientes WHERE id=$1", [otro.id])).estado, "abierto");
 });
 
 test("inventario: producto, código repetido, ajuste, kardex, imagen y baja", async () => {
@@ -158,7 +158,6 @@ test("ventas: stock, adelanto, cobros, anular y reactivar", async () => {
   assert.equal((await uno("SELECT stock FROM productos WHERE id=$1", [productoId])).stock, 3);
   assert.equal((await uno("SELECT estado FROM expedientes WHERE id=$1", [expedienteId])).estado, "vendido");
   assert.equal(Number((await uno("SELECT pagado FROM ventas WHERE id=$1", [ventaId])).pagado), 500);
-  assert.ok(bien(await admin("GET", `/admin/clientes/${clienteId}/impacto`)).ventas[0].saldo > 0);   // la deuda se avisa antes de anular
   mal(await admin("POST", `/admin/ventas/${ventaId}/pagos`, { monto: 999999, tipoPagoId }), 400, /excede/);
 
   bien(await admin("POST", `/admin/ventas/${ventaId}/anular`, { motivo: "error de prueba" }));
@@ -236,15 +235,14 @@ test("compras: se editan ajustando el inventario por la diferencia", async () =>
   mal(await admin("PUT", `/admin/compras/${compra.id}`, linea(1)), 409, /anulada/);
 });
 
-test("cotizaciones: se modifican y dejan de poder modificarse al anularse", async () => {
+test("cotizaciones: se modifican y no se anulan", async () => {
   const p = await uno("SELECT id FROM productos WHERE activo AND precio_venta > 0 ORDER BY id LIMIT 1");
   const base = { clienteNombre: "Persona de Prueba", productos: [{ productoId: p.id, cantidad: 1 }] };
   const q = bien(await admin("POST", "/admin/cotizaciones", base), 201);
   const r = bien(await admin("PUT", `/admin/cotizaciones/${q.id}`, { ...base, productos: [{ productoId: p.id, cantidad: 3 }] }));
   assert.equal(r.numero, q.numero);
   assert.equal(bien(await admin("GET", `/admin/cotizaciones/${q.id}/editar`)).productos[0].cantidad, 3);
-  bien(await admin("POST", `/admin/cotizaciones/${q.id}/anular`, {}));
-  mal(await admin("PUT", `/admin/cotizaciones/${q.id}`, base), 409, /anulada/);
+  mal(await admin("POST", `/admin/cotizaciones/${q.id}/anular`, {}), 404);
 });
 
 test("los registros anulados se pueden volver a activar", async () => {
@@ -261,7 +259,7 @@ test("los registros anulados se pueden volver a activar", async () => {
   assert.ok(bien(await admin("GET", "/admin/compras/proveedores?anulados=1")).some((x) => x.id === prov.id));
   bien(await admin("POST", `/admin/compras/proveedores/${prov.id}/activar`, {}));
   const q = bien(await admin("POST", "/admin/cotizaciones", { clienteNombre: "Persona Activable", productos: [{ productoId: p.id, precio: 50 }] }), 201);
-  bien(await admin("POST", `/admin/cotizaciones/${q.id}/anular`, {}));
+  await uno("UPDATE cotizaciones SET estado = 'anulada' WHERE id = $1 RETURNING id", [q.id]);   // anulada antes de quitar esa opción
   bien(await admin("POST", `/admin/cotizaciones/${q.id}/activar`, {}));
 });
 
@@ -275,7 +273,7 @@ test("el código del producto sigue la secuencia de su categoría", async () => 
   assert.notEqual(compra.nuevos[0].codigo, compra.nuevos[1].codigo);
 });
 
-test("un expediente vendido se puede editar, anular y activar junto con su venta", async () => {
+test("un expediente vendido se puede editar; al anular y activar su venta vuelve a quedar vendido", async () => {
   const cli = bien(await admin("POST", "/admin/clientes", persona(7)), 201);
   const exp = { clienteId: cli.id, beneficiario: { mismo: true }, tipoLente: "monofocal", materiales: [], od: { esf: "-1.00" }, oi: { esf: "-1.00" } };
   const e = bien(await admin("POST", "/admin/expedientes", exp), 201);
@@ -284,29 +282,33 @@ test("un expediente vendido se puede editar, anular y activar junto con su venta
   const venta = bien(await admin("GET", `/admin/ventas/${v.id}`));
   assert.equal(venta.total, v.total);
   assert.match(venta.items[0].detalle.medidas.od, /-2\.00/);
-  bien(await admin("DELETE", `/admin/expedientes/${e.id}`));
-  assert.equal(bien(await admin("GET", `/admin/ventas/${v.id}`)).estado, "anulada");
-  bien(await admin("POST", `/admin/expedientes/${e.id}/activar`, {}));
+  mal(await admin("DELETE", `/admin/expedientes/${e.id}`), 404);
+  bien(await admin("POST", `/admin/ventas/${v.id}/anular`, { motivo: "error de prueba" }));
+  assert.equal(bien(await admin("GET", `/admin/expedientes/${e.id}`)).estado, "abierto");
+  bien(await admin("POST", `/admin/ventas/${v.id}/reactivar`, {}));
   assert.equal(bien(await admin("GET", `/admin/ventas/${v.id}`)).estado, "abierta");
   assert.equal(bien(await admin("GET", `/admin/expedientes/${e.id}`)).estado, "vendido");
 });
 
-test("anular un cliente avisa lo que tiene, anula sus expedientes y deja las ventas", async () => {
+test("un cliente no se anula; uno anulado antes se puede activar con sus expedientes", async () => {
   const cli = bien(await admin("POST", "/admin/clientes", persona(5)), 201);
   const exp = { clienteId: cli.id, beneficiario: { mismo: true }, tipoLente: "monofocal", materiales: [], od: { esf: "-1.00" }, oi: { esf: "-1.00" } };
   const e = bien(await admin("POST", "/admin/expedientes", exp), 201);
-  const v = bien(await admin("POST", "/admin/ventas", { clienteId: cli.id, items: [{ tipo: "lente", expedienteId: e.id }] }), 201);
-  const antes = bien(await admin("GET", `/admin/clientes/${cli.id}/impacto`));
-  assert.equal(antes.ventas.length, 1);
-  assert.equal(antes.ventas[0].sinEntregar, 1);
-  bien(await admin("DELETE", `/admin/clientes/${cli.id}`));
-  assert.equal(bien(await admin("GET", `/admin/expedientes/${e.id}`)).estado, "anulado");
-  const venta = bien(await admin("GET", `/admin/ventas/${v.id}`));
-  assert.equal(venta.estado, "abierta");
-  assert.equal(venta.clienteActivo, false);
+  mal(await admin("DELETE", `/admin/clientes/${cli.id}`), 404);
+  assert.equal((await uno("SELECT activo FROM clientes WHERE id = $1", [cli.id])).activo, true);
+  await uno("UPDATE clientes SET activo = false WHERE id = $1 RETURNING id", [cli.id]);
+  await uno("UPDATE expedientes SET estado = 'anulado', anulado_con_cliente = true WHERE id = $1 RETURNING id", [e.id]);
   assert.equal((await admin("POST", `/admin/expedientes/${e.id}/activar`, {})).status, 409);
   bien(await admin("POST", `/admin/clientes/${cli.id}/activar`, {}));
-  assert.equal(bien(await admin("GET", `/admin/expedientes/${e.id}`)).estado, "vendido");
+  assert.equal(bien(await admin("GET", `/admin/expedientes/${e.id}`)).estado, "abierto");
+});
+
+test("aros: se guardan sin definir para quién son y con modelos de números o letras sueltas", async () => {
+  for (const modelo of ["B52", "1001", "J Y L", "Serie 5000"]) {
+    const p = bien(await admin("POST", "/admin/inventario/productos", { modelo, categoria: "aros", genero: "", color: "Negro/Dorado" }), 201);
+    assert.equal((await uno("SELECT genero FROM productos WHERE id = $1", [p.id])).genero, null);
+  }
+  mal(await admin("POST", "/admin/inventario/productos", { modelo: "<b>", categoria: "aros" }), 400, /símbolos/);
 });
 
 test("cuadre de caja: calcula lo esperado, exige motivo si no cuadra, no se repite y se puede reabrir", async () => {
@@ -355,7 +357,7 @@ test("sitio público: opciones de lente y seguimiento de pedido con número y te
   mal(await anon("POST", "/seguimiento", { numero: v.numero, telefono: "0000-0000" }), 404);
 });
 
-test("cotizaciones: el precio sale del inventario, se guarda, se anula y se vende una sola vez", async () => {
+test("cotizaciones: el precio sale del inventario, se guarda y se vende una sola vez", async () => {
   const p = await uno("SELECT id, precio_venta::float AS precio, stock FROM productos WHERE activo AND precio_venta > 0 AND stock > 0 LIMIT 1");
   const base = { clienteNombre: "Persona De Mostrador", productos: [{ productoId: p.id, cantidad: 1, precio: 1 }], descuentoPct: 10 };
   mal(await admin("POST", "/admin/cotizaciones", { clienteNombre: "Persona De Mostrador" }), 400, /Agrega/);
@@ -363,8 +365,6 @@ test("cotizaciones: el precio sale del inventario, se guarda, se anula y se vend
   const d1 = bien(await admin("GET", `/admin/cotizaciones/${c1.id}`));
   assert.match(d1.numero, /^COT-\d{6}$/); assert.equal(d1.estado, "vigente"); assert.equal(d1.items[0].precio, p.precio);
   assert.equal(d1.total, Math.round(p.precio * 90) / 100);
-  bien(await admin("POST", `/admin/cotizaciones/${c1.id}/anular`, {}));
-  mal(await admin("POST", `/admin/cotizaciones/${c1.id}/anular`, {}), 409);
 
   const c2 = bien(await admin("POST", "/admin/cotizaciones", base), 201);
   const cli = (await uno("SELECT id FROM clientes WHERE activo AND NOT es_afiliada ORDER BY id LIMIT 1")).id;

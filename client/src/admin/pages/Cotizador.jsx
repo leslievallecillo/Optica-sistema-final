@@ -4,7 +4,7 @@ import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { money, prettyModel } from "../../lib/format.js";
 import { Button, ErrorBox, Field, PageHead, Skeleton, Typeahead, useToast } from "../ui.jsx";
-import { maskLetras, maskTelefono, maskTexto } from "../../lib/validar.js";
+import { maskNombre, maskTelefono, maskTexto } from "../../lib/validar.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -90,7 +90,7 @@ export default function Cotizador() {
               render={(x) => <><strong>{x.nombre}</strong> <small>{x.documento ?? ""} {x.telefono ?? ""}</small></>}
               value={cliente && <p className="chosen">Cliente: <strong>{cliente.nombre}</strong> <Button variant="ghost" onClick={() => { setCliente(null); setExamenes([]); setExpediente(null); }}>Cambiar</Button></p>} />
             {!cliente && <div className="grid-2">
-              <Field label="O escribe el nombre" hint="Si todavía no es cliente"><input value={nombre} onChange={(e) => setNombre(maskLetras(e.target.value))} maxLength={120} /></Field>
+              <Field label="O escribe el nombre" hint="Si todavía no es cliente"><input value={nombre} onChange={(e) => setNombre(maskNombre(e.target.value))} maxLength={120} /></Field>
               <Field label="Teléfono" hint="Para enviarla por WhatsApp"><input type="tel" inputMode="numeric" value={telefono} onChange={(e) => setTelefono(maskTelefono(e.target.value))} placeholder="0000-0000" /></Field>
             </div>}
           </section>

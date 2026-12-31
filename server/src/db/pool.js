@@ -12,6 +12,8 @@ export const pool = new pg.Pool({
   ssl: env.databaseSsl ? { rejectUnauthorized: false } : undefined,
   max: 10,
   idleTimeoutMillis: 30_000,
+  // "Hoy" es el día de Managua aunque el servidor use otra zona horaria (después de las 6 p. m. en UTC ya es mañana).
+  onConnect: (c) => c.query("SET TIME ZONE 'America/Managua'"),
 });
 
 // Si PostgreSQL se reinicia, las conexiones en reposo fallan: se registra y el servidor sigue en pie.

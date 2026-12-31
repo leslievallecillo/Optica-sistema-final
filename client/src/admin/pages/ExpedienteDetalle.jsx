@@ -15,10 +15,6 @@ export default function ExpedienteDetalle() {
   useTitle(e?.numero ?? "Expediente");
   if (loading) return <Skeleton />;
   if (error) return <ErrorBox error={error} />;
-  async function anular() {
-    if (!(await confirmar(e.estado === "vendido" ? avisoVendido("anular", e.numero) : `¿Anular el expediente ${e.numero}?`))) return;
-    try { await api(`/admin/expedientes/${id}`, { method: "DELETE" }); toast("Expediente anulado correctamente"); nav("/admin/expedientes"); } catch (x) { toast(x.message, "bad"); }
-  }
   const v = (x) => (x == null || x === "" ? "" : x);
   return (
     <>
@@ -27,8 +23,7 @@ export default function ExpedienteDetalle() {
         {e.estado === "anulado" && <Button variant="success-soft" onClick={async () => { try { await api(`/admin/expedientes/${id}/activar`, { method: "POST", body: {} }); toast("Expediente activado"); nav("/admin/expedientes"); } catch (x) { toast(x.message, "bad"); } }}>Activar</Button>}
         {e.estado === "abierto" && <Link className="abtn abtn--primary" to={`/admin/ventas/nueva?clienteId=${e.clienteId}&expedienteId=${e.id}`}>Vender</Link>}
         {e.estado !== "anulado" && <>
-          <Button variant="ghost" onClick={async () => { if (e.estado !== "vendido" || await confirmar(avisoVendido("editar", e.numero))) nav(`/admin/expedientes/${e.id}/editar`); }}>Editar</Button>
-          <Button variant="danger-soft" onClick={anular}>Anular</Button>
+          <Button variant="ghost" onClick={async () => { if (e.estado !== "vendido" || await confirmar(avisoVendido(e.numero))) nav(`/admin/expedientes/${e.id}/editar`); }}>Editar</Button>
         </>}
       </PageHead>
       <div className="cols-2">

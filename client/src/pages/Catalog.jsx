@@ -8,6 +8,7 @@ import { ErrorNote } from "../components/State.jsx";
 import { GENDERS } from "../lib/format.js";
 import { useNegocio } from "../lib/store.js";
 import Promo from "../components/Promo.jsx";
+import { PromoCard } from "../components/WebCatalog.jsx";
 
 const SORTS = [
   ["relevancia", "Disponibles primero"],
@@ -18,7 +19,9 @@ const SORTS = [
 
 export default function Catalog() {
   useTitle("Catálogo");
-  const tienda = useNegocio()?.tienda;
+  const negocio = useNegocio();
+  const tienda = negocio?.tienda;
+  const publicados = useApi("/web-catalog").data?.filter((i) => i.section === "otros") ?? [];
   const [params, setParams] = useSearchParams();
   const categories = useApi("/catalog/categories");
   const facets = useApi("/catalog/facets");
@@ -146,6 +149,12 @@ export default function Catalog() {
                 <p className="num">Página {products.meta.page} de {products.meta.pages}</p>
                 <button type="button" className="btn btn--ghost" disabled={products.meta.page >= products.meta.pages} onClick={() => update({ page: String(products.meta.page + 1) })}>Siguiente</button>
               </nav>
+            )}
+            {!active && publicados.length > 0 && (
+              <section className="publicados" aria-labelledby="pub-t">
+                <h2 id="pub-t">También en la óptica</h2>
+                <ul className="promos promos--page">{publicados.map((p) => <PromoCard key={p.id} item={p} whatsapp={negocio?.whatsapp} />)}</ul>
+              </section>
             )}
           </div>
         </div>

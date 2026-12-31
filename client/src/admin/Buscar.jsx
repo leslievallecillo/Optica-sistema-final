@@ -16,7 +16,7 @@ export function Buscar({ value, onChange, sugerencias = [], placeholder = "Escri
       <span className="field__label">{label}</span>
       <span className="buscar__caja">
         <Icon name="search" size={16} />
-        <input type="search" list={id} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+        <input type="search" maxLength={80} list={id} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
       </span>
       <datalist id={id}>{lista.map((s) => <option key={s} value={s} />)}</datalist>
     </label>

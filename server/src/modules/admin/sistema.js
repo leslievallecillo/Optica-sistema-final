@@ -78,12 +78,6 @@ sistema.get("/inicio", permitir("inicio"), asyncHandler(async (req, res) => {
       JOIN ventas v ON v.id = i.venta_id JOIN clientes c ON c.id = v.cliente_id
       WHERE NOT r.anulado AND r.estado IN ('pendiente','en_proceso') ORDER BY r.fecha, r.id LIMIT 6`),
   ]);
-  // Ventas de los últimos doce meses, con los meses sin ventas en cero.
-  const ventasMes = await lista("contabilidad", `SELECT to_char(m, 'YYYY-MM') AS etiqueta, count(v.id)::int AS n, COALESCE(sum(v.total), 0)::float AS monto, count(DISTINCT v.cliente_id)::int AS clientes,
-      (SELECT COALESCE(sum(p.monto), 0)::float FROM pagos p WHERE NOT p.anulado AND date_trunc('month', p.fecha) = m) AS cobrado
-    FROM generate_series(date_trunc('month', $1::date) - interval '11 months', date_trunc('month', $1::date), interval '1 month') m
-    LEFT JOIN ventas v ON date_trunc('month', v.fecha) = m AND v.estado <> 'anulada' GROUP BY m ORDER BY m`, [hoy()]);
-  const porCobrar = ventasMes && (await query("SELECT COALESCE(sum(total - pagado), 0)::float AS n FROM ventas WHERE estado = 'abierta' AND fecha >= date_trunc('month', $1::date) - interval '11 months'", [hoy()])).rows[0].n;
   // Tarjetas de arriba: datos que no salen en ninguna lista de la página y que llevan a su módulo.
   const [caja, expedientes, stock, compras] = await Promise.all([
     lista("caja", `SELECT COALESCE(sum(p.monto), 0)::float AS total, COALESCE(sum(p.monto) FILTER (WHERE t.nombre ILIKE '%efectivo%'), 0)::float AS efectivo
@@ -92,7 +86,7 @@ sistema.get("/inicio", permitir("inicio"), asyncHandler(async (req, res) => {
     lista("inventario", `SELECT count(*) FILTER (WHERE stock <= stock_minimo AND stock_minimo > 0)::int AS bajos, count(*) FILTER (WHERE stock = 0)::int AS agotados FROM productos WHERE activo`),
     lista("compras", `SELECT COALESCE(sum(total), 0)::float AS total, count(*)::int AS n FROM compras WHERE estado = 'registrada' AND fecha BETWEEN date_trunc('month', $1::date) AND $1::date`, [hoy()]),
   ]);
-  res.json({ data: { caja: caja?.[0] ?? null, expedientes: expedientes?.[0] ?? null, stock: stock?.[0] ?? null, compras: compras?.[0] ?? null, ventasMes, porCobrar, proximasCitas: citas.rows, renovaciones: renov.rows, trabajos, cobros, cotizaciones, reclamos, avisos: await avisos(req.user.rol) } });
+  res.json({ data: { caja: caja?.[0] ?? null, expedientes: expedientes?.[0] ?? null, stock: stock?.[0] ?? null, compras: compras?.[0] ?? null, proximasCitas: citas.rows, renovaciones: renov.rows, trabajos, cobros, cotizaciones, reclamos, avisos: await avisos(req.user.rol) } });
 }));
 
 // Estadísticas de ventas y compras (administrador y gerente).

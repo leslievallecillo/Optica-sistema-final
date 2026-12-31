@@ -8,7 +8,7 @@ import { hoy } from "../../utils/fechas.js";
 import { permitir } from "../../middleware/auth.js";
 import { clienteSchema, conflictoDuplicado, verificarUnicos } from "./clientes.js";
 import { cedulaNI, nombreOpc, soloLetras, avPrisma, codigoProducto, textoLibre } from "../../utils/validar.js";
-import { resumenLente, anularVenta, reactivarVenta } from "./ventas.js";
+import { resumenLente, reactivarVenta } from "./ventas.js";
 
 export const expedientes = Router();
 expedientes.use(permitir("expedientes"));
@@ -218,27 +218,11 @@ async function actualizarVenta(c, eid, antes) {
 }
 
 const puedeTocarVentas = (req) => {
-  if (!["administrador", "gerente"].includes(req.user.rol)) throw new HttpError(403, "Solo un administrador o gerente puede anular o activar un expediente vendido");
+  if (!["administrador", "gerente"].includes(req.user.rol)) throw new HttpError(403, "Solo un administrador o gerente puede activar un expediente vendido");
 };
 const motivoDe = (numero) => `Anulación del expediente ${numero}`;
 
-// Anular un expediente vendido anula también su venta (los pagos quedan registrados).
-expedientes.delete("/:id", asyncHandler(async (req, res) => {
-  const eid = id.parse(req.params.id);
-  await tx(async (c) => {
-    const e = (await c.query("SELECT numero, estado FROM expedientes WHERE id = $1 FOR UPDATE", [eid])).rows[0];
-    if (!e) throw new HttpError(404, "Expediente no encontrado");
-    if (e.estado === "anulado") throw new HttpError(409, "El expediente ya está anulado");
-    if (e.estado === "vendido") {
-      puedeTocarVentas(req);
-      const v = (await c.query("SELECT v.id FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE i.expediente_id = $1 AND v.estado <> 'anulada'", [eid])).rows[0];
-      if (v) await anularVenta(c, v.id, { motivo: motivoDe(e.numero), devolver: false, usuarioId: req.user.id });
-    }
-    await c.query("UPDATE expedientes SET estado = 'anulado' WHERE id = $1", [eid]);
-  });
-  res.json({ data: { ok: true } });
-}));
-
+// Los expedientes no se anulan: se corrigen con Editar. "Activar" queda para recuperar los anulados antes de este cambio.
 // Activar: si al anularlo se anuló una venta, esa venta vuelve también.
 expedientes.post("/:id/activar", asyncHandler(async (req, res) => {
   const eid = id.parse(req.params.id);

@@ -4,7 +4,7 @@ import { query } from "../../db/pool.js";
 import { asyncHandler, HttpError } from "../../utils/httpError.js";
 import { fechaISO, id } from "../../utils/http.js";
 import { nombreOpc, textoLibre, textoLibreReq } from "../../utils/validar.js";
-import { hoy, turnosDelDia } from "../../utils/fechas.js";
+import { hoy, horaActual, turnosDelDia } from "../../utils/fechas.js";
 import { permitir } from "../../middleware/auth.js";
 
 export const citas = Router();
@@ -36,8 +36,9 @@ citas.get("/disponibilidad", asyncHandler(async (req, res) => {
   const ocupados = new Set((await query(
     `SELECT to_char(hora,'HH24:MI') AS h FROM citas WHERE fecha = $1 AND optometrista_id = $2 AND estado IN ('programada','confirmada','atendida')`, [fecha, profesionalId])).rows.map((r) => r.h));
   const pasado = fecha < hoy();
+  const ahora = fecha === hoy() ? horaActual() : "";
   const turnos = pasado ? [] : turnosDelDia(fecha);
-  res.json({ data: turnos.map((h) => ({ hora: h, libre: !ocupados.has(h) })) });
+  res.json({ data: turnos.map((h) => ({ hora: h, libre: !ocupados.has(h) && h > ahora })) });
 }));
 
 const citaSchema = z.object({
@@ -47,8 +48,7 @@ const citaSchema = z.object({
 
 function validarTurno(fecha, hora) {
   if (fecha < hoy()) throw new HttpError(400, "No se pueden agendar citas en fechas pasadas");
-  const ahora = new Date().toLocaleTimeString("en-GB", { timeZone: "America/Managua", hour: "2-digit", minute: "2-digit" });
-  if (fecha === hoy() && hora <= ahora) throw new HttpError(400, "Esa hora de hoy ya pasó");
+  if (fecha === hoy() && hora <= horaActual()) throw new HttpError(400, "Esa hora de hoy ya pasó");
   if (!turnosDelDia(fecha).includes(hora))
     throw new HttpError(400, "Fuera de horario. Atendemos de lunes a viernes de 9:00 a 18:00 y sábados de 9:00 a 15:00 (turnos de 30 minutos).");
 }

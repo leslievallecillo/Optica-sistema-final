@@ -10,6 +10,7 @@ import GridSkeleton from "../components/Skeleton.jsx";
 import { PromoCard } from "../components/WebCatalog.jsx";
 import { formatPrice } from "../lib/format.js";
 import { Icon, waLink } from "../components/Icons.jsx";
+import Carousel from "../components/Carousel.jsx";
 import Reveal from "../components/Reveal.jsx";
 import Promo from "../components/Promo.jsx";
 import Redes from "../components/Redes.jsx";
@@ -27,6 +28,19 @@ function Portada({ p }) {
     </section>
   );
 }
+
+const ElegidoCuerpo = ({ i }) => (
+  <>
+    <div className="pick__media">{i.imageUrl && <img src={i.imageUrl} alt="" loading="lazy" decoding="async" />}</div>
+    <div className="pick__body">
+      <h3>{i.title}</h3>
+      {i.description && <p>{i.description}</p>}
+      {(i.price != null || i.label) && <p className="pick__price num">{i.label || formatPrice(i.price)}</p>}
+      <Link to="/contacto" className="link">Preguntar por este modelo</Link>
+    </div>
+  </>
+);
+const Elegido = ({ i }) => <div className="pick"><ElegidoCuerpo i={i} /></div>;
 
 export default function Home() {
   useTitle("");
@@ -50,19 +64,9 @@ export default function Home() {
         <section className="section">
           <div className="container">
             <Reveal className="split-head"><h2>Destacados</h2></Reveal>
-            <ul className="picks">
-              {elegidos.slice(0, 3).map((i) => (
-                <Reveal as="li" key={i.id} className="pick">
-                  <div className="pick__media">{i.imageUrl && <img src={i.imageUrl} alt="" loading="lazy" decoding="async" />}</div>
-                  <div className="pick__body">
-                    <h3>{i.title}</h3>
-                    {i.description && <p>{i.description}</p>}
-                    {(i.price != null || i.label) && <p className="pick__price num">{formatPrice(i.price) ?? i.label}</p>}
-                    <Link to="/contacto" className="link">Preguntar por este modelo</Link>
-                  </div>
-                </Reveal>
-              ))}
-            </ul>
+            {elegidos.length > 3
+              ? <Carousel label="Destacados" className="carousel--tres">{elegidos.map((i) => <Elegido key={i.id} i={i} />)}</Carousel>
+              : <ul className="picks">{elegidos.map((i) => <Reveal as="li" key={i.id} className="pick"><ElegidoCuerpo i={i} /></Reveal>)}</ul>}
           </div>
         </section>
       )}
@@ -96,7 +100,9 @@ export default function Home() {
         <section className="section" aria-labelledby="deals-t">
           <div className="container">
             <Reveal className="split-head"><h2 id="deals-t">Promociones</h2><Link to="/promociones" className="link">Ver todas</Link></Reveal>
-            <ul className="deals__list">{promos.slice(0, 3).map((i) => <PromoCard key={i.id} item={i} />)}</ul>
+            {promos.length > 3
+              ? <Carousel label="Promociones" className="carousel--tres">{promos.map((i) => <PromoCard key={i.id} item={i} as="div" />)}</Carousel>
+              : <ul className="deals__list">{promos.map((i) => <PromoCard key={i.id} item={i} />)}</ul>}
           </div>
         </section>
       )}

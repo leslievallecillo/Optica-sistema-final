@@ -169,7 +169,7 @@ export function Typeahead({ label, placeholder, fetcher, render, onSelect, minCh
   return (
     <div className="typeahead" ref={box}>
       <Field label={label}>
-        <input type="search" value={q} placeholder={placeholder} disabled={disabled} autoComplete="off" role="combobox" aria-expanded={open && items.length > 0}
+        <input type="search" value={q} maxLength={80} placeholder={placeholder} disabled={disabled} autoComplete="off" role="combobox" aria-expanded={open && items.length > 0}
           onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
       </Field>
       {value}
@@ -185,6 +185,18 @@ export function Typeahead({ label, placeholder, fetcher, render, onSelect, minCh
       )}
     </div>
   );
+}
+
+// Mensaje de error de un formulario: se muestra siempre, aunque el error sea de un campo que no está a la vista.
+export function FormMsg({ msg, errs = {} }) {
+  const ref = useRef(null);
+  const marcados = Object.keys(errs).length > 0; const lista = [...new Set(Object.values(errs).filter(Boolean))];
+  useEffect(() => {
+    if (!msg) return;
+    const campo = ref.current?.closest("form, .form-a")?.querySelector(".field:has(.field__error), td .field__error");
+    (campo ?? ref.current)?.scrollIntoView({ block: "center" });
+  }, [msg]);
+  return msg && (!marcados || lista.length) ? <p ref={ref} className="field__error form-msg" role="alert">{marcados ? `Revisa los datos: ${lista.join(". ")}` : msg}</p> : null;
 }
 
 // Aplica los errores de validación del servidor a los campos.
@@ -231,7 +243,7 @@ export function ImagenCampo({ label = "Imagen", url, endpoint, onUploaded, onFil
         </label>
         <p className="field__hint">JPG, PNG o WebP. Se reduce sola antes de subirse para que el sitio cargue rápido.</p>
         <div className="imgfield__link">
-          <input type="url" value={enlace} onChange={(e) => setEnlace(e.target.value)} placeholder="o pega el enlace de una imagen ya subida (https://…)" aria-label="Enlace de la imagen" />
+          <input type="url" value={enlace} maxLength={500} onChange={(e) => setEnlace(e.target.value)} onBlur={() => { if (onFile && /^https:\/\/\S+\.\S+/i.test(enlace.trim())) usarEnlace(); }} placeholder="O pega un enlace https://…" aria-label="Enlace de la imagen" />
           <button type="button" className="abtn abtn--ghost" onClick={usarEnlace} disabled={busy || !enlace.trim()}>Usar enlace</button>
         </div>
         {children}

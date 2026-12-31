@@ -1,4 +1,4 @@
-// Tarjetas y gráficas del Inicio y de Estadísticas: mismas piezas para que las dos se vean igual.
+// Tarjetas y gráficas de Estadísticas.
 import Icon from "./Icon.jsx";
 import { Delta } from "./ui.jsx";
 import { money } from "../lib/format.js";

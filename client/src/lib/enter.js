@@ -12,6 +12,7 @@ function alPulsar(e) {
   // Un grupo de opciones (radio) cuenta como un solo campo.
   const campos = [...zona.querySelectorAll(CAMPOS)].filter((c) => visible(c) && (c === el || c.type !== "radio" || c.name !== el.name));
   const destino = campos[campos.indexOf(el) + (e.shiftKey ? -1 : 1)];
+  if (el.type === "password" && destino?.type === "checkbox" && el.form && !e.shiftKey) return;   // al iniciar sesión, Enter en la contraseña entra
   if (destino) {
     e.preventDefault();
     destino.focus();

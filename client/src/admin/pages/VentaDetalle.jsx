@@ -129,7 +129,7 @@ export default function VentaDetalle() {
             </>}
             {modal === "anular" && <>
               <p>Se devolverán los productos al inventario y se cancelarán las órdenes de lentes. <strong>Podrá activar la venta después</strong> si hace falta.</p>
-              <Field label="Motivo"><input value={motivo} onChange={(e) => setMotivo(e.target.value)} required minLength={3} maxLength={200} /></Field>
+              <Field label="Motivo"><input value={motivo} onChange={(e) => setMotivo(maskTexto(e.target.value))} required minLength={3} maxLength={200} /></Field>
               {v.pagado > 0 && <label className="check"><input type="checkbox" checked={devolver} onChange={(e) => setDevolver(e.target.checked)} /> Devolver al cliente lo que ya pagó ({money(v.pagado)})</label>}
             </>}
             {modal === "reactivar" && <p>La venta vuelve a estar activa: se descuentan otra vez los productos del inventario y se reactivan las órdenes de lentes. Si el dinero se había devuelto, tendrá que registrar de nuevo los pagos.</p>}

@@ -2,7 +2,7 @@ import { nube } from "../../lib/nube.js";
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
-import { Button, ErrorBox, Field, ImagenCampo, PageHead, Skeleton, erroresDe, useToast, Campo } from "../ui.jsx";
+import { Button, ErrorBox, FormMsg, Field, ImagenCampo, PageHead, Skeleton, erroresDe, useToast, Campo } from "../ui.jsx";
 import { maskNombreEmpresa, maskTexto, maskRuc, maskTelefono, maskCorreo, maskDireccion, errRuc, errTelefono, errCorreo, errDireccion } from "../../lib/validar.js";
 import { refrescarNegocio } from "../../lib/store.js";
 import { confirmar } from "../Alertas.jsx";
@@ -37,9 +37,9 @@ export default function Empresa() {
             <Campo label="Nombre del negocio" required value={d.nombre} onChange={setV("nombre")} mask={maskNombreEmpresa} error={errs.nombre} maxLength={120} />
             <Campo label="Lema" value={d.lema} onChange={setV("lema")} mask={maskTexto} error={errs.lema} maxLength={160} />
             <div className="grid-2">
-              <Campo label="RUC" value={d.ruc} onChange={setV("ruc")} mask={maskRuc} check={errRuc} error={errs.ruc} maxLength={14} />
-              <Campo label="Teléfono" type="tel" inputMode="numeric" value={d.telefono} onChange={setV("telefono")} mask={maskTelefono} check={errTelefono} error={errs.telefono} maxLength={9} />
-              <Campo label="WhatsApp" type="tel" inputMode="numeric" value={d.whatsapp} onChange={setV("whatsapp")} mask={maskTelefono} check={errTelefono} error={errs.whatsapp} maxLength={9} />
+              <Campo label="RUC" value={d.ruc} onChange={setV("ruc")} mask={maskRuc} check={errRuc} error={errs.ruc} maxLength={20} />
+              <Campo label="Teléfono" type="tel" inputMode="numeric" value={d.telefono} onChange={setV("telefono")} mask={maskTelefono} check={errTelefono} error={errs.telefono} maxLength={20} />
+              <Campo label="WhatsApp" type="tel" inputMode="numeric" value={d.whatsapp} onChange={setV("whatsapp")} mask={maskTelefono} check={errTelefono} error={errs.whatsapp} maxLength={20} />
               <Campo label="Correo" type="email" value={d.correo} onChange={setV("correo")} mask={maskCorreo} check={errCorreo} error={errs.correo} maxLength={120} />
             </div>
             <Campo label="Dirección" value={d.direccion} onChange={setV("direccion")} mask={maskDireccion} check={errDireccion} error={errs.direccion} maxLength={200} />
@@ -50,7 +50,7 @@ export default function Empresa() {
             <Campo label="TikTok" type="url" value={d.tiktok} onChange={setV("tiktok")} mask={sinEspacios} error={errs.tiktok} maxLength={300} placeholder="https://www.tiktok.com/@tu_usuario" />
             <Campo label="Mapa de Google (opcional)" type="url" value={d.mapaEmbed} onChange={setV("mapaEmbed")} mask={sinEspacios} error={errs.mapaEmbed} maxLength={300}
               hint="Sin esto, el mapa se arma con la dirección. Para fijar el punto exacto: en Google Maps, Compartir > Insertar un mapa, y pega solo el enlace que sale en src=" />
-            {msg && !Object.keys(errs).length && <p className="field__error" role="alert">{msg}</p>}
+            <FormMsg msg={msg} errs={errs} />
             <div className="form-a__foot"><Button type="submit" busy={busy}>Guardar cambios</Button></div>
           </form>
           <section className="panel">

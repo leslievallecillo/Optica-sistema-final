@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
-import { Button, ErrorBox, Field, ImagenCampo, PageHead, Skeleton, erroresDe, useToast, Campo } from "../ui.jsx";
-import { maskLetras, maskCorreo, errNombre, errCorreo } from "../../lib/validar.js";
+import { Button, ErrorBox, FormMsg, Field, ImagenCampo, PageHead, Skeleton, erroresDe, useToast, Campo } from "../ui.jsx";
+import { maskNombre, maskCorreo, errNombre, errCorreo } from "../../lib/validar.js";
 import { useAuth } from "../Auth.jsx";
 
 export default function Perfil() {
@@ -26,9 +26,9 @@ export default function Perfil() {
       {d && (
         <div className="cols-2">
           <form className="panel form-a" onSubmit={guardar}>
-            <div className="grid-2"><Campo label="Nombres" required value={d.nombres} onChange={setV("nombres")} mask={maskLetras} check={(v) => errNombre(v, 1)} error={errs.nombres} maxLength={60} /><Campo label="Apellidos" required value={d.apellidos} onChange={setV("apellidos")} mask={maskLetras} check={(v) => errNombre(v, 1)} error={errs.apellidos} maxLength={60} /></div>
+            <div className="grid-2"><Campo label="Nombres" required value={d.nombres} onChange={setV("nombres")} mask={maskNombre} check={(v) => errNombre(v, 1)} error={errs.nombres} maxLength={60} /><Campo label="Apellidos" required value={d.apellidos} onChange={setV("apellidos")} mask={maskNombre} check={(v) => errNombre(v, 1)} error={errs.apellidos} maxLength={60} /></div>
             <Campo label="Correo" required type="email" value={d.email} onChange={setV("email")} mask={maskCorreo} check={errCorreo} error={errs.email} maxLength={120} />
-            {msg && !Object.keys(errs).length && <p className="field__error" role="alert">{msg}</p>}
+            <FormMsg msg={msg} errs={errs} />
             <div className="form-a__foot"><Button type="submit" busy={busy}>Guardar cambios</Button></div>
           </form>
           <section className="panel">

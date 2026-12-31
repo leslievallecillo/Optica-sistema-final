@@ -40,8 +40,7 @@ export default function Expedientes() {
               <td><Link to={`/admin/expedientes/${e.id}`}>{e.numero}</Link></td><td>{e.cliente}</td><td>{e.beneficiario !== e.cliente ? e.beneficiario : <span className="muted">Mismo cliente</span>}</td>
               <td>{fmtDate(e.fechaExamen)}</td><td>{[e.tipoLenteNombre, e.tratamiento].filter(Boolean).join(", ") || <span className="muted">Sin definir</span>}</td>
               <td className="num">{e.codigoAro ?? ""}</td><td><EstadoBadge estado={e.estado} /></td><td>{fmtDate(e.renovarEn)}</td>
-              <td className="acts"><Acciones anulado={e.estado === "anulado"} onEditar={async () => { if (e.estado !== "vendido" || await confirmar(avisoVendido("editar", e.numero))) nav(`/admin/expedientes/${e.id}/editar`); }}
-                onAnular={() => accion(`/admin/expedientes/${e.id}`, { metodo: "DELETE", pregunta: e.estado === "vendido" ? avisoVendido("anular", e.numero) : `¿Anular el expediente ${e.numero}?`, hecho: "Expediente anulado" })}
+              <td className="acts"><Acciones anulado={e.estado === "anulado"} onEditar={async () => { if (e.estado !== "vendido" || await confirmar(avisoVendido(e.numero))) nav(`/admin/expedientes/${e.id}/editar`); }}
                 onActivar={() => accion(`/admin/expedientes/${e.id}/activar`, { pregunta: `¿Activar el expediente ${e.numero}? Si tenía una venta, también vuelve a activarse.`, hecho: "Expediente activado" })} /></td>
             </tr>))}</tbody>
         </table></div>))}

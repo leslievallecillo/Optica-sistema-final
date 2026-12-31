@@ -21,9 +21,7 @@ export function useAccion(recargar) {
   };
 }
 
-export const avisoVendido = (que, numero) => que === "anular"
-  ? `¿Estás seguro de anular ${numero}? Ya se vendió: también se anulará su venta. Los pagos quedan registrados; si hay que devolver dinero, anula desde la venta.`
-  : `¿Estás seguro de editar ${numero}? Ya se vendió: los cambios también modificarán su venta.`;
+export const avisoVendido = (numero) => `¿Estás seguro de editar ${numero}? Ya se vendió: los cambios también modificarán su venta.`;
 
 export function VerAnulados({ value, onChange }) {
   return <Field label="Mostrar"><select value={value ? "1" : ""} onChange={(e) => onChange(e.target.value === "1")}><option value="">Activos</option><option value="1">Anulados</option></select></Field>;

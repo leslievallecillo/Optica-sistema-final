@@ -27,14 +27,14 @@ entregas.get("/", asyncHandler(async (req, res) => {
 
 entregas.patch("/:id", asyncHandler(async (req, res) => {
   const oid = id.parse(req.params.id);
-  const d = z.object({ estado: z.enum([...FLUJO, "cancelado"]).optional(), fechaEstimada: fechaISO.optional().nullable(), observaciones: textoLibre(300, "Las observaciones") }).parse(req.body);
+  const d = z.object({ estado: z.enum(FLUJO).optional(), fechaEstimada: fechaISO.optional().nullable(), observaciones: textoLibre(300, "Las observaciones") }).parse(req.body);
   await tx(async (c) => {
     const o = (await c.query(
       `SELECT o.estado, o.expediente_id, v.estado AS estado_venta, v.numero FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id JOIN ventas v ON v.id = i.venta_id WHERE o.id = $1 FOR UPDATE OF o`, [oid])).rows[0];
     if (!o) throw new HttpError(404, "Orden no encontrada");
     if (["entregado", "cancelado"].includes(o.estado)) throw new HttpError(409, "Esta orden ya está cerrada");
     if (d.estado && d.estado !== o.estado) {
-      if (d.estado !== "cancelado" && FLUJO.indexOf(d.estado) !== FLUJO.indexOf(o.estado) + 1)
+      if (FLUJO.indexOf(d.estado) !== FLUJO.indexOf(o.estado) + 1)
         throw new HttpError(409, `El siguiente paso después de «${o.estado}» es «${FLUJO[FLUJO.indexOf(o.estado) + 1]}»`);
       if (d.estado === "entregado") {
         if (o.estado_venta !== "pagada") throw new HttpError(409, `No se puede entregar: la venta ${o.numero} tiene saldo pendiente`);
@@ -98,24 +98,23 @@ entregas.patch("/reclamos/:id", asyncHandler(async (req, res) => {
   res.json({ data: { ok: true } });
 }));
 
-// Anular o activar un reclamo.
-for (const [accion, valor] of [["anular", true], ["activar", false]])
-  entregas.post(`/reclamos/:id/${accion}`, asyncHandler(async (req, res) => {
-    const r = await query("UPDATE reclamos_garantia SET anulado = $1 WHERE id = $2 AND anulado <> $1", [valor, id.parse(req.params.id)]);
-    if (!r.rowCount) throw new HttpError(404, "Reclamo no encontrado");
-    res.json({ data: { ok: true } });
-  }));
+// Recuperar un reclamo que se había anulado.
+entregas.post("/reclamos/:id/activar", asyncHandler(async (req, res) => {
+  const r = await query("UPDATE reclamos_garantia SET anulado = false WHERE id = $1 AND anulado", [id.parse(req.params.id)]);
+  if (!r.rowCount) throw new HttpError(404, "Reclamo no encontrado");
+  res.json({ data: { ok: true } });
+}));
 
-// Editar el vencimiento de una garantía, anularla o activarla.
+// Editar el vencimiento de una garantía o activar una anulada.
 entregas.patch("/garantias/:id", asyncHandler(async (req, res) => {
-  const d = z.object({ fechaFin: fechaISO.optional(), estado: z.enum(["vigente", "anulada"]).optional() }).parse(req.body);
+  const d = z.object({ fechaFin: fechaISO.optional(), estado: z.literal("vigente").optional() }).parse(req.body);
   const r = await query("UPDATE garantias SET fecha_fin = COALESCE($1::date, fecha_fin), estado = COALESCE($2, estado) WHERE id = $3 AND COALESCE($1::date, fecha_fin) >= fecha_inicio",
     [d.fechaFin ?? null, d.estado ?? null, id.parse(req.params.id)]);
   if (!r.rowCount) throw new HttpError(409, "La fecha de vencimiento no puede ser anterior al inicio de la garantía");
   res.json({ data: { ok: true } });
 }));
 
-// Activar una orden de lente cancelada.
+// Activar una orden cancelada (una orden solo se cancela al anular su venta).
 entregas.post("/:id/activar", asyncHandler(async (req, res) => {
   const r = await query(
     `UPDATE ordenes_lente o SET estado = 'solicitado', actualizado_en = now() FROM venta_items i JOIN ventas v ON v.id = i.venta_id

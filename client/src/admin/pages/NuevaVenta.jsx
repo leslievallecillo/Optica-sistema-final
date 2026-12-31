@@ -74,7 +74,7 @@ export default function NuevaVenta() {
   const quitar = (key) => setLineas((l) => l.filter((x) => x.key !== key));
 
   const t = useMemo(() => {
-    const subtotal = redondeo(lineas.reduce((s, l) => s + (Number(l.precio) || 0) * l.cantidad, 0));
+    const subtotal = redondeo(lineas.reduce((s, l) => s + (Number(l.precio) || 0) * (Number(l.cantidad) || 0), 0));
     const pct = Math.max(cliente?.esAfiliada ? cliente.descuentoCorporativo || 0 : 0, cot?.descuentoPct ?? 0);
     const descuento = redondeo((subtotal * pct) / 100);
     const total = redondeo(subtotal - descuento);
@@ -90,6 +90,8 @@ export default function NuevaVenta() {
     setMsg("");
     if (!cliente) return setMsg("Busca y elige al cliente");
     if (!lineas.length) return setMsg("Agrega al menos un artículo");
+    const mal = lineas.find((l) => l.tipo === "producto" && !(Number(l.cantidad) >= 1 && Number(l.cantidad) <= l.stock));
+    if (mal) return setMsg(`Revisa la cantidad de ${mal.descripcion}: hay ${mal.stock} en existencia`);
     if (Number(adelanto) > t.total) return setMsg("El adelanto no puede ser mayor que el total");
     if (Number(adelanto) < 0) return setMsg("El adelanto no puede ser negativo");
     if (esEfectivo && recibido !== "" && Number(recibido) < t.adel) return setMsg("Lo recibido no puede ser menor que el adelanto");
@@ -97,14 +99,14 @@ export default function NuevaVenta() {
     try {
       const r = await api("/admin/ventas", { method: "POST", body: {
         clienteId: cliente.id, tipoDocumentoId: docId ? Number(docId) : null, tipoPagoId: tipoPagoId ? Number(tipoPagoId) : null, adelanto: t.adel, recibido: esEfectivo && recibido !== "" && t.adel > 0 ? Number(recibido) : null, nota, cotizacionId: cot?.id ?? null, fechaEntrega: lineas.some((l) => l.tipo === "lente") && fechaEntrega ? fechaEntrega : null,
-        items: lineas.map((l) => l.tipo === "lente" ? { tipo: "lente", expedienteId: l.expedienteId } : { tipo: "producto", productoId: l.productoId, cantidad: l.cantidad, precioUnitario: l.fijo ? undefined : Number(l.precio) }) } });
+        items: lineas.map((l) => l.tipo === "lente" ? { tipo: "lente", expedienteId: l.expedienteId } : { tipo: "producto", productoId: l.productoId, cantidad: Number(l.cantidad), precioUnitario: l.fijo ? undefined : Number(l.precio) }) } });
       toast(`Venta ${r.data.numero} registrada correctamente`); nav(`/admin/ventas/${r.data.id}`);
     } catch (x) { setMsg(x.message); setBusy(false); }
   }
 
   return (
     <>
-      <PageHead title="Nueva venta" sub="Busque al cliente, importe su examen y agregue productos." />
+      <PageHead title="Nueva venta" sub="Busque al cliente, importe su examen y agregue productos."><Button variant="ghost" onClick={() => nav("/admin/ventas")}>Volver</Button></PageHead>
       {cot && <p className="notice notice--ok" role="status">Venta desde la cotización {cot.numero} para {cot.cliente}: se respetan sus precios y su descuento.
         {!cot.clienteId && " Busque o registre al cliente."}
         {cot.items.some((i) => i.tipo === "lente") && !lineas.some((l) => l.tipo === "lente") && " Para el lente hace falta su expediente: créelo o impórtelo abajo."}</p>}
@@ -141,12 +143,12 @@ export default function NuevaVenta() {
 
           <section className="panel"><h2>Detalle</h2>
             {lineas.length === 0 ? <Empty title="Aún no hay artículos" /> : (
-              <table className="table"><thead><tr><th>Artículo</th><th className="r">Cant.</th><th className="r">Precio</th><th className="r">Subtotal</th><th><span className="visually-hidden">Quitar</span></th></tr></thead>
+              <div className="scroll-x"><table className="table"><thead><tr><th>Artículo</th><th className="r">Cant.</th><th className="r">Precio</th><th className="r">Subtotal</th><th><span className="visually-hidden">Quitar</span></th></tr></thead>
                 <tbody>{lineas.map((l) => (
                   <tr key={l.key}><td>{l.descripcion}</td>
-                    <td className="r">{l.tipo === "producto" ? <input className="mini" type="number" min="1" max={l.stock} value={l.cantidad} aria-label="Cantidad" onChange={(e) => cambiar(l.key, { cantidad: Math.max(1, Number(e.target.value) || 1) })} /> : 1}</td>
+                    <td className="r">{l.tipo === "producto" ? <input className="mini" type="number" min="1" max={l.stock} value={l.cantidad} aria-label="Cantidad" onChange={(e) => cambiar(l.key, { cantidad: e.target.value })} onBlur={(e) => cambiar(l.key, { cantidad: Math.min(l.stock, Math.max(1, Math.floor(Number(e.target.value)) || 1)) })} /> : 1}</td>
                     <td className="r">{l.tipo === "producto" && !l.fijo ? <input className="mini mini--w" type="number" min="0" step="0.01" value={l.precio} aria-label="Precio" placeholder="Precio" onChange={(e) => cambiar(l.key, { precio: e.target.value })} /> : <span className="num">{money(l.precio)}</span>}</td>
-                    <td className="r num">{money((Number(l.precio) || 0) * l.cantidad)}</td><td><Button variant="ghost" onClick={() => quitar(l.key)}>Quitar</Button></td></tr>))}</tbody></table>)}
+                    <td className="r num">{money((Number(l.precio) || 0) * (Number(l.cantidad) || 0))}</td><td><Button variant="ghost" onClick={() => quitar(l.key)}>Quitar</Button></td></tr>))}</tbody></table></div>)}
           </section>
         </div>
 

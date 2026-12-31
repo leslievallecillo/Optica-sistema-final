@@ -1,4 +1,3 @@
-import { hoy } from "../../utils/fechas.js";
 import { Router } from "express";
 import { z } from "zod";
 import { query, tx } from "../../db/pool.js";
@@ -180,39 +179,7 @@ clientes.put("/:id", asyncHandler(async (req, res) => {
 
 const VENDIDO = "EXISTS (SELECT 1 FROM venta_items i JOIN ventas v ON v.id = i.venta_id WHERE i.expediente_id = expedientes.id AND v.estado <> 'anulada')";
 
-// Todo lo que el negocio debe saber antes de anular a un cliente.
-async function impacto(db, cid) {
-  const [ventas, expedientes, citas] = await Promise.all([
-    db.query(`SELECT v.id, v.numero, v.fecha, v.total::float, (v.total - v.pagado)::float AS saldo,
-        (SELECT count(*)::int FROM ordenes_lente o JOIN venta_items i ON i.id = o.venta_item_id WHERE i.venta_id = v.id AND o.estado NOT IN ('entregado','cancelado')) AS "sinEntregar"
-      FROM ventas v WHERE v.cliente_id = $1 AND v.estado <> 'anulada' ORDER BY v.fecha DESC, v.id DESC`, [cid]),
-    db.query("SELECT id, numero FROM expedientes WHERE cliente_id = $1 AND estado <> 'anulado' ORDER BY id DESC", [cid]),
-    db.query("SELECT id, fecha, to_char(hora, 'HH24:MI') AS hora FROM citas WHERE cliente_id = $1 AND estado IN ('programada','confirmada') AND fecha >= $2 ORDER BY fecha, hora", [cid, hoy()]),
-  ]);
-  return { ventas: ventas.rows, expedientes: expedientes.rows, citas: citas.rows };
-}
-const puedeConVentas = (rol) => ["administrador", "gerente"].includes(rol);
-
-clientes.get("/:id/impacto", asyncHandler(async (req, res) => {
-  const cid = id.parse(req.params.id);
-  const d = await impacto({ query }, cid);
-  res.json({ data: { ...d, permitido: d.ventas.length === 0 || puedeConVentas(req.user.rol) } });
-}));
-
-// Baja lógica: se anulan sus expedientes y citas pendientes. Las ventas no se tocan: se anulan desde Ventas.
-clientes.delete("/:id", asyncHandler(async (req, res) => {
-  const cid = id.parse(req.params.id);
-  await tx(async (db) => {
-    const r = await db.query("UPDATE clientes SET activo = false WHERE id = $1 AND activo", [cid]);
-    if (!r.rowCount) throw new HttpError(404, "Cliente no encontrado");
-    const d = await impacto(db, cid);
-    if (d.ventas.length && !puedeConVentas(req.user.rol)) throw new HttpError(403, "Este cliente tiene ventas: solo un administrador o gerente puede anularlo");
-    await db.query("UPDATE expedientes SET estado = 'anulado', anulado_con_cliente = true WHERE cliente_id = $1 AND estado <> 'anulado'", [cid]);
-    await db.query("UPDATE citas SET estado = 'cancelada' WHERE cliente_id = $1 AND estado IN ('programada','confirmada') AND fecha >= $2", [cid, hoy()]);
-  });
-  res.json({ data: { ok: true } });
-}));
-
+// Los clientes no se anulan. "Activar" queda para recuperar los que se anularon antes de este cambio.
 clientes.post("/:id/activar", asyncHandler(async (req, res) => {
   const cid = id.parse(req.params.id);
   await tx(async (db) => {

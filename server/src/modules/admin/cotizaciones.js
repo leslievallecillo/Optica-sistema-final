@@ -146,15 +146,6 @@ cotizaciones.get("/:id", asyncHandler(async (req, res) => {
   res.json({ data: q });
 }));
 
-cotizaciones.post("/:id/anular", asyncHandler(async (req, res) => {
-  const qid = id.parse(req.params.id);
-  await tx(async (c) => {
-    const r = await c.query("UPDATE cotizaciones SET estado = 'anulada' WHERE id = $1 AND estado = 'vigente'", [qid]);
-    if (!r.rowCount) throw new HttpError(409, "Solo se puede anular una cotización que no se haya vendido ni anulado");
-  });
-  res.json({ data: { ok: true } });
-}));
-
 cotizaciones.post("/:id/activar", asyncHandler(async (req, res) => {
   const r = await query("UPDATE cotizaciones SET estado = 'vigente' WHERE id = $1 AND estado = 'anulada'", [id.parse(req.params.id)]);
   if (!r.rowCount) throw new HttpError(409, "La cotización no está anulada");

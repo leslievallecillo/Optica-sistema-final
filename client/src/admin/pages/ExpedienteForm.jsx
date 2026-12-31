@@ -3,8 +3,8 @@ import { useNavigate, useParams, useSearchParams, Link } from "react-router-dom"
 import { api } from "../../lib/api.js";
 import { useApi, useTitle } from "../../lib/hooks.js";
 import { money, prettyModel, todayISO } from "../../lib/format.js";
-import { Button, Campo, ErrorBox, Field, PageHead, Skeleton, Typeahead, erroresDe, useToast } from "../ui.jsx";
-import { maskCedula, maskTelefono, maskLetras, maskDireccion, maskTexto, maskCodigo, errCedula, errTelefono, errNombre, errDireccion } from "../../lib/validar.js";
+import { Button, Campo, ErrorBox, FormMsg, Field, PageHead, Skeleton, Typeahead, erroresDe, useToast } from "../ui.jsx";
+import { maskCedula, maskTelefono, maskNombre, maskLetras, maskDireccion, maskTexto, maskCodigo, errCedula, errTelefono, errNombre, errDireccion } from "../../lib/validar.js";
 
 const CAMPOS = [["esf", "ESF", "-30 a 30"], ["cil", "CIL", "-15 a 15"], ["eje", "EJE", "0 a 180"], ["add", "ADD", "0 a 5"], ["prisma", "PRISMA", ""], ["av", "AV", "ej. 20/20"], ["dp", "DP", "mm"], ["alt", "ALT", "mm"]];
 const OJO0 = { esf: "", cil: "", eje: "", add: "", prisma: "", av: "", dp: "", alt: "" };
@@ -57,11 +57,11 @@ export default function ExpedienteForm() {
 
   async function guardar(e) {
     e.preventDefault(); setErrs({}); setMsg("");
-    if (modo === "existente" && !cliente) { setErrs({ cliente: "Busca y elige al cliente" }); return; }
+    if (modo === "existente" && !cliente) { setErrs({ clienteId: "Busca y elige al cliente" }); return; }
     setBusy(true);
     const body = {
       ...(modo === "existente" ? { clienteId: cliente.id } : { cliente: { tipo: "natural", ...nuevo } }),
-      beneficiario: benef, fechaExamen: fecha, od, oi, tipoLente: tipoLente || null, materiales,
+      beneficiario: benef.mismo ? { mismo: true } : benef, fechaExamen: fecha || undefined, od, oi, tipoLente: tipoLente || null, materiales,
       tratamientoId: tratamientoId ? Number(tratamientoId) : null, observaciones: obs, productoId: monturaSel?.id ?? null, codigoAro,
     };
     try {
@@ -80,7 +80,7 @@ export default function ExpedienteForm() {
 
   return (
     <>
-      <PageHead title={editando ? "Editar expediente" : "Nuevo expediente"} sub={editando ? exp.data?.numero : "Datos del cliente, medidas optométricas y lente en un solo paso."} />
+      <PageHead title={editando ? "Editar expediente" : "Nuevo expediente"} sub={editando ? exp.data?.numero : "Datos del cliente, medidas optométricas y lente en un solo paso."}><Button variant="ghost" onClick={() => nav("/admin/expedientes")}>Volver</Button></PageHead>
       <form className="exp" onSubmit={guardar} noValidate>
         <fieldset className="panel"><legend>Cliente</legend>
           {editando ? <p><strong>{cliente?.nombre}</strong></p> : <>
@@ -88,10 +88,10 @@ export default function ExpedienteForm() {
               <label><input type="radio" checked={modo === "existente"} onChange={() => setModo("existente")} /> Cliente existente</label></div>
             {modo === "nuevo" ? (
               <div className="grid-2">
-                <Campo label="Nombre completo" required value={nuevo.nombreCompleto} onChange={(v) => setNuevo((s) => ({ ...s, nombreCompleto: v }))} mask={maskLetras} check={errNombre} error={errs["cliente.nombreCompleto"] ?? errs.cliente} maxLength={120} autoComplete="off" />
+                <Campo label="Nombre completo" required value={nuevo.nombreCompleto} onChange={(v) => setNuevo((s) => ({ ...s, nombreCompleto: v }))} mask={maskNombre} check={errNombre} error={errs["cliente.nombreCompleto"] ?? errs.cliente} maxLength={120} autoComplete="off" />
                 <Campo label="Cédula" required value={nuevo.cedula} onChange={(v) => setNuevo((s) => ({ ...s, cedula: v }))} mask={maskCedula} check={errCedula} error={errs["cliente.cedula"]} maxLength={16} placeholder="001-010190-0001A" autoComplete="off" />
                 <Campo label="Dirección" required value={nuevo.direccion} onChange={(v) => setNuevo((s) => ({ ...s, direccion: v }))} mask={maskDireccion} check={errDireccion} error={errs["cliente.direccion"]} maxLength={200} />
-                <Campo label="Teléfono" required type="tel" inputMode="numeric" value={nuevo.telefono} onChange={(v) => setNuevo((s) => ({ ...s, telefono: v }))} mask={maskTelefono} check={errTelefono} error={errs["cliente.telefono"]} maxLength={9} placeholder="8877-6655" />
+                <Campo label="Teléfono" required type="tel" inputMode="numeric" value={nuevo.telefono} onChange={(v) => setNuevo((s) => ({ ...s, telefono: v }))} mask={maskTelefono} check={errTelefono} error={errs["cliente.telefono"]} maxLength={20} placeholder="8877-6655" />
               </div>
             ) : (
               <Typeahead label="Buscar cliente" placeholder="Nombre, cédula o teléfono" fetcher={buscarClientes} render={(c) => <><strong>{c.nombre}</strong> <small>{c.documento ?? ""} {c.telefono ?? ""}</small></>}
@@ -104,11 +104,11 @@ export default function ExpedienteForm() {
         <fieldset className="panel"><legend>Beneficiario</legend>
           <label className="check"><input type="checkbox" checked={benef.mismo} onChange={(e) => setBenef((s) => ({ ...s, mismo: e.target.checked }))} /> Los lentes son para el mismo cliente</label>
           {!benef.mismo && <div className="grid-3">
-            <Campo label="Nombre del beneficiario" required value={benef.nombre} onChange={(v) => setBenef((s) => ({ ...s, nombre: v }))} mask={maskLetras} check={errNombre} error={errs["beneficiario.nombre"]} maxLength={120} />
+            <Campo label="Nombre del beneficiario" required value={benef.nombre} onChange={(v) => setBenef((s) => ({ ...s, nombre: v }))} mask={maskNombre} check={errNombre} error={errs["beneficiario.nombre"]} maxLength={120} />
             <Campo label="Cédula (si tiene)" value={benef.cedula} onChange={(v) => setBenef((s) => ({ ...s, cedula: v }))} mask={maskCedula} check={errCedula} error={errs["beneficiario.cedula"]} maxLength={16} placeholder="Los menores no tienen" />
             <Campo label="Parentesco" value={benef.parentesco} onChange={(v) => setBenef((s) => ({ ...s, parentesco: v }))} mask={maskLetras} error={errs["beneficiario.parentesco"]} maxLength={40} placeholder="Hijo, madre…" />
           </div>}
-          <Field label="Fecha del examen" className="narrow"><input type="date" value={fecha} max={todayISO()} onChange={(e) => setFecha(e.target.value)} /></Field>
+          <Field label="Fecha del examen" className="narrow" error={errs.fechaExamen}><input type="date" value={fecha} max={todayISO()} onChange={(e) => setFecha(e.target.value)} /></Field>
         </fieldset>
 
         <fieldset className="panel"><legend>Cuadro de refracción</legend>
@@ -142,14 +142,13 @@ export default function ExpedienteForm() {
               render={(p) => <><strong>{prettyModel(p.modelo)}</strong> <small>{p.codigo}{p.color ? `, ${p.color}` : ""}. Stock: {p.stock}</small></>}
               onSelect={(p) => { setMonturaSel(p); setCodigoAro(p.codigo); }}
               value={monturaSel && <p className="chosen">Elegido: <strong>{prettyModel(monturaSel.modelo)}</strong>{monturaSel.color ? `, ${monturaSel.color}` : ""}</p>} />
-            <Field label="Código de aro" hint="Puede escribirlo o corregirlo a mano">
+            <Field label="Código de aro" error={errs.codigoAro} hint="Puede escribirlo o corregirlo a mano">
               <input value={codigoAro} onChange={(e) => { const v = maskCodigo(e.target.value); setCodigoAro(v); if (monturaSel && v !== monturaSel.codigo) setMonturaSel(null); }} maxLength={30} />
             </Field>
           </div>
         </fieldset>
 
-        {msg && !Object.keys(errs).length && <p className="field__error" role="alert">{msg}</p>}
-        {msg && Object.keys(errs).length > 0 && <p className="field__error" role="alert">Revisa los campos marcados.</p>}
+        <FormMsg msg={msg} errs={errs} />
         <div className="form-a__foot"><Button type="submit" busy={busy}>{editando ? "Guardar cambios" : "Guardar expediente"}</Button><Link className="abtn abtn--ghost" to="/admin/expedientes">Cancelar</Link></div>
       </form>
     </>

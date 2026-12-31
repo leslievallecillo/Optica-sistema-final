@@ -17,7 +17,7 @@ function tipoReal(b) {
   return null;
 }
 
-// Hosting gratuito de imágenes (ImgBB o Cloudinary). Sin configurarlo no se aceptan archivos, solo enlaces.
+// Hosting gratuito de imágenes (ImgBB o Cloudinary). Sin configurarlo, en este equipo se guardan en server/uploads.
 export const hostingImagenes = () => (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET ? "cloudinary" : process.env.IMGBB_API_KEY ? "imgbb" : "local");
 
 export async function subirACloudinary(buffer, mime, carpeta) {
@@ -69,8 +69,8 @@ export function subidaImagen(carpeta) {
       if (!mime) throw new HttpError(400, "El archivo no es una imagen válida");
       if (hostingImagenes() === "cloudinary") req.file.url = await subirACloudinary(req.file.buffer, mime, carpeta);
       else if (hostingImagenes() === "imgbb") req.file.url = await subirAImgbb(req.file.buffer);
-      // Las imágenes no se guardan en este equipo (IMAGENES_LOCAL=1 solo lo usan las pruebas).
-      else if (process.env.IMAGENES_LOCAL !== "1") throw new HttpError(503, "Falta activar el alojamiento de imágenes (npm run imagenes). Mientras tanto, pega el enlace de una imagen ya subida.");
+      // Sin hosting configurado se guardan en server/uploads. En producción no, porque el disco se borra en cada despliegue.
+      else if (process.env.NODE_ENV === "production" && process.env.IMAGENES_LOCAL !== "1") throw new HttpError(503, "Falta activar el alojamiento de imágenes (npm run imagenes). Mientras tanto, pega el enlace de una imagen ya subida.");
       else {
         const dir = resolve(UPLOADS, carpeta);
         mkdirSync(dir, { recursive: true });
