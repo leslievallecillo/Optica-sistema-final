@@ -1,0 +1,109 @@
+/* Inicio de la tienda, de "Recién llegados" hacia abajo.
+   Usa los cuatro colores del banner (salvia, terracota, pizarra, caramelo) y la idea de enfocar con un lente. */
+.site { --salvia: oklch(0.5 0.06 155); --terracota: oklch(0.535 0.12 38); --pizarra: oklch(0.48 0.075 250); --caramelo: oklch(0.51 0.085 62); }
+
+.ini { padding-block: clamp(3.5rem, 2rem + 6vw, 7.5rem); }
+.ini--junta { padding-top: 0; }
+.ini--tinte { background: var(--color-paper-2); }
+.site :is(.ini, .examen) h2 { font-size: clamp(2.125rem, 1.5rem + 2.2vw, 3.5rem); letter-spacing: -0.04em; line-height: 1; }
+.ini__cab { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; margin-bottom: clamp(1.5rem, 1rem + 1.6vw, 2.75rem); }
+
+/* ── Recién llegados ── */
+.site .novs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; }
+.novs > li, .vitrina > li { min-width: 0; }
+:is(.novs, .vitrina) > li:nth-child(4n+1) { --tinte: var(--tinte-4); } :is(.novs, .vitrina) > li:nth-child(4n+2) { --tinte: var(--tinte-1); }
+:is(.novs, .vitrina) > li:nth-child(4n+3) { --tinte: var(--tinte-3); } :is(.novs, .vitrina) > li:nth-child(4n+4) { --tinte: var(--tinte-2); }
+.novs--mosaico > li:first-child { grid-column: 1 / -1; }
+.nov { display: flex; flex-direction: column; gap: 14px; height: 100%; color: inherit; text-decoration: none; }
+.nov__foto { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 1; border-radius: 20px; background: var(--tinte); color: var(--color-muted); }
+.nov__foto > svg { width: 40%; }
+.nov__foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease-out); }
+.nov__agotado { position: absolute; left: 12px; top: 12px; padding: 5px 12px; border-radius: 99px; background: var(--color-card); color: var(--color-ink); font-size: 0.8125rem; font-weight: 600; }
+.nov__datos { display: grid; gap: 2px; min-width: 0; color: var(--color-muted); }
+.site .nov h3 { color: var(--color-ink); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.nov__datos .num { color: var(--color-ink-2); }
+@media (min-width: 900px) {
+  .site .novs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 40px 20px; }
+  .novs--mosaico > li:first-child { grid-column: span 2; grid-row: span 2; }
+  .novs--mosaico > li:first-child .nov__foto { flex: 1; aspect-ratio: auto; border-radius: 28px; }
+  .site .novs--mosaico > li:first-child h3 { font-size: 1.75rem; letter-spacing: -0.025em; }
+  .novs--mosaico > li:first-child .nov__datos .num { font-size: 1.125rem; }
+}
+@media (hover: hover) and (pointer: fine) { .nov:hover img { transform: scale(1.04); } .nov:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; } }
+
+/* ── Promociones ── */
+.site .ofertas--fijas { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
+.ofertas .carousel__slide, .ofertas--fijas > li { --fondo: var(--terracota); }
+.ofertas .carousel__slide:nth-child(4n+2), .ofertas--fijas > li:nth-child(4n+2) { --fondo: var(--pizarra); }
+.ofertas .carousel__slide:nth-child(4n+3), .ofertas--fijas > li:nth-child(4n+3) { --fondo: var(--caramelo); }
+.ofertas .carousel__slide:nth-child(4n+4), .ofertas--fijas > li:nth-child(4n+4) { --fondo: var(--salvia); }
+.oferta { position: relative; display: flex; align-items: end; height: 100%; min-height: clamp(23rem, 20rem + 9vw, 29rem); overflow: hidden; padding: 24px; border-radius: 28px; background: var(--fondo); color: var(--crema); text-decoration: none; }
+.oferta__lente { position: absolute; top: -9%; right: -14%; width: 74%; height: auto; aspect-ratio: 1; object-fit: cover; border: 8px solid color-mix(in oklab, var(--fondo) 80%, black); border-radius: 50%; transition: transform 700ms var(--ease-out); }
+.oferta__txt { position: relative; display: grid; gap: 6px; }
+.oferta__cifra { margin-bottom: 6px; font-family: "Bricolage Grotesque", sans-serif; font-size: clamp(3.75rem, 2.6rem + 3.6vw, 6rem); font-weight: 800; letter-spacing: -0.055em; line-height: 0.85; }
+.oferta__cifra--larga { font-size: clamp(2.5rem, 1.8rem + 2.2vw, 3.75rem); line-height: 0.92; }
+.oferta__titulo { font-size: 1.1875rem; font-weight: 600; line-height: 1.25; }
+.oferta__nota { max-width: 32ch; color: color-mix(in oklab, var(--crema) 90%, var(--fondo)); }
+.oferta__ir { margin-top: 10px; font-weight: 600; text-decoration: underline; text-underline-offset: 0.35em; }
+.oferta:focus-visible { outline-offset: -6px; outline-color: var(--crema); }
+@media (hover: hover) and (pointer: fine) { .oferta:hover .oferta__lente { transform: scale(1.06); } }
+
+/* ── Servicios ── */
+.cuidado { display: grid; gap: 32px; align-items: center; }
+.cuidado__foto { width: 100%; aspect-ratio: 5 / 4; object-fit: cover; border-radius: 28px; }
+.cuidado__txt { display: grid; justify-items: start; gap: 28px; }
+.site .cuidado .cuidado__txt h2 { font-size: clamp(2rem, 1.3rem + 2.2vw, 3.25rem); }
+.cuidado__lista { display: grid; gap: 22px; }
+.site .cuidado__lista h3 { margin-bottom: 4px; font-size: 1.25rem; font-weight: 600; }
+.cuidado__lista p { max-width: 48ch; color: var(--color-muted); }
+@media (min-width: 900px) { .cuidado { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(3rem, 6vw, 6rem); } .cuidado__foto { height: 100%; aspect-ratio: auto; min-height: 34rem; } }
+
+/* ── Nosotros ── */
+.nos { display: grid; justify-items: center; gap: clamp(2rem, 1rem + 3vw, 3.5rem); }
+.fl { width: 100%; max-width: 1080px; height: auto; overflow: visible; }
+.fl__fondo { fill: var(--color-paper-3); }
+.fl__aro { fill: none; stroke: var(--color-ink); stroke-width: 20; stroke-linecap: round; }
+.nos__lista { display: grid; gap: 24px; width: 100%; max-width: 1080px; }
+.nos__lista dt { margin-bottom: 6px; font-family: "Bricolage Grotesque", sans-serif; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; }
+.nos__lista dd { margin: 0; color: var(--color-muted); }
+@media (min-width: 768px) { .nos__lista { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 40px; } }
+@media (max-width: 599px) { .fl__aro { stroke-width: 26; } }
+/* La foto se desliza dentro de los lentes al bajar la página; lo hace el navegador, sin JavaScript. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) { .fl__img { animation: mirar linear both; animation-timeline: view(); } }
+}
+@keyframes mirar { from { transform: translateY(-48px); } to { transform: translateY(48px); } }
+
+/* ── Examen visual ── */
+.examen { display: grid; gap: 8px; margin-inline: var(--gutter); padding: 8px; border-radius: 32px; background: var(--salvia); color: var(--crema); }
+.examen__txt { display: grid; align-content: center; justify-items: start; gap: 20px; padding: 40px 16px 32px; }
+.site .examen .examen__txt h2 { max-width: 10ch; color: inherit; font-size: clamp(2.5rem, 1.4rem + 4vw, 5rem); }
+.examen__txt > p { max-width: 38ch; font-size: 1.0625rem; }
+.sobre .btn { background: var(--crema); border-color: var(--crema); color: #1b150f; }
+.sobre .btn:hover { background: #ffffff; border-color: #ffffff; }
+.sobre .btn--inv { background: transparent; border-color: color-mix(in srgb, var(--crema) 60%, transparent); color: var(--crema); }
+.sobre .btn--inv:hover { background: transparent; border-color: var(--crema); }
+.sobre :focus-visible { outline-color: var(--crema); }
+.cartilla { --x: 50%; --y: 29%; --r: clamp(5.5rem, 11vw, 9.5rem); position: relative; display: grid; overflow: hidden; min-height: clamp(24rem, 100vw, 28rem); border-radius: 26px; background: #fbf6ee; color: #1b150f; touch-action: pan-y; user-select: none; }
+.cartilla__filas { grid-area: 1 / 1; display: grid; align-content: center; justify-items: center; gap: 0.12em; padding-bottom: 32px; font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: clamp(5.5rem, 26vw, 8rem); line-height: 0.95; white-space: nowrap; }
+.cartilla__filas span:nth-child(2) { font-size: 0.56em; letter-spacing: 0.08em; }
+.cartilla__filas span:nth-child(3) { font-size: 0.32em; letter-spacing: 0.12em; }
+.cartilla__filas span:nth-child(4) { font-size: 0.2em; letter-spacing: 0.18em; line-height: 1.5; }
+.cartilla__borrosa { filter: blur(9px); opacity: 0.55; }
+.cartilla__nitida { background: #ffffff; clip-path: circle(var(--r) at var(--x) var(--y)); }
+.cartilla__lente { position: absolute; left: var(--x); top: var(--y); width: calc(var(--r) * 2); height: calc(var(--r) * 2); border: 8px solid #1b150f; border-radius: 50%; translate: -50% -50%; pointer-events: none; }
+.cartilla > p { position: absolute; inset: auto 16px 16px; max-width: none; color: #6c6158; font-size: 0.875rem; text-align: center; }
+@media (hover: hover) and (pointer: fine) { .cartilla { cursor: none; } }
+@media (min-width: 900px) { .examen { grid-template-columns: repeat(2, minmax(0, 1fr)); } .examen__txt { padding: 56px 48px; } .cartilla { min-height: 38rem; } .cartilla__filas { font-size: clamp(8rem, 13vw, 11.5rem); } }
+
+/* ── Visítanos ── */
+.visita { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: start; }
+.visita__txt { display: grid; justify-items: start; gap: 20px; }
+.visita__dir { max-width: 24ch; font-size: clamp(1.375rem, 1.1rem + 1.1vw, 2rem); font-style: normal; font-weight: 500; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+.visita__txt > p { color: var(--color-muted); font-size: 1.0625rem; }
+.visita__txt .redes { margin-top: 0; }
+.visita__form { padding: 24px 20px; border-radius: 28px; background: var(--color-paper-2); }
+.site .visita__form .form__title { font-size: 1.5rem; font-weight: 600; }
+.ini--tinte .visita__form { background: var(--color-card); }
+.site .visita__mapa { height: clamp(18rem, 34vw, 26rem); border-radius: 28px; }
+@media (min-width: 900px) { .visita { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px clamp(3rem, 6vw, 6rem); } .visita__form { padding: 36px; } .visita__mapa { grid-column: 1 / -1; } }

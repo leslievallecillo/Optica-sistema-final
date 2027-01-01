@@ -12,9 +12,7 @@ import Promotions from "./pages/Promotions.jsx";
 import Contact from "./pages/Contact.jsx";
 import NotFound from "./pages/NotFound.jsx";
 import Seguimiento from "./pages/Seguimiento.jsx";
-import CartDrawer from "./components/CartDrawer.jsx";
-import BotonCarrito from "./components/BotonCarrito.jsx";
-import Toast from "./components/Toast.jsx";
+import "./styles/paginas.css";
 
 const AdminApp = lazy(() => import("./admin/AdminApp.jsx"));
 
@@ -66,7 +64,6 @@ function Public() {
       </main>
       <Footer />
       <WhatsAppFab />
-      {t?.catalogo.carrito !== false && <><BotonCarrito precios={t?.catalogo.precios !== false} /><CartDrawer /><Toast /></>}
     </div>
   );
 }

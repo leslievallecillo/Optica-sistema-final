@@ -1,7 +1,7 @@
 // La foto del producto "vuela" hasta el carrito al agregarlo.
 export function volarAlCarrito(boton) {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const img = boton.closest(".pcard, .product")?.querySelector("img");
+  const img = boton.closest(".pcard, .nov, .product")?.querySelector("img");
   const meta = document.querySelector(".cartbtn");
   if (!img || !meta || !img.animate) return;
   const a = img.getBoundingClientRect();

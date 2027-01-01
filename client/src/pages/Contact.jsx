@@ -13,28 +13,20 @@ export default function Contact() {
   const ruta = s?.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.address}, Nicaragua`)}` : "";
   return (
     <section className="page page--hero">
-      <PageHead titulo="Contacto" foto={FOTOS_OPTICA.tienda.src} alt={FOTOS_OPTICA.tienda.alt} pos={FOTOS_OPTICA.tienda.pos}
-        acciones={<>{s?.whatsapp && <a className="btn btn--wa" href={waLink(s.whatsapp, "Hola, quisiera agendar una cita.")} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />Escribir por WhatsApp</a>}{ruta && <a className="btn btn--ghost" href={ruta} target="_blank" rel="noopener noreferrer"><Icon name="route" size={18} />Cómo llegar</a>}</>}>
+      <PageHead titulo="Contacto" foto={FOTOS_OPTICA.tienda.src} alt={FOTOS_OPTICA.tienda.alt} pos="50% 100%"
+        acciones={<>{s?.whatsapp && <a className="btn" href={waLink(s.whatsapp, "Hola, quisiera agendar una cita.")} target="_blank" rel="noopener noreferrer"><Icon name="chat" size={18} />Escribir por WhatsApp</a>}{ruta && <a className="btn btn--inv" href={ruta} target="_blank" rel="noopener noreferrer"><Icon name="route" size={18} />Cómo llegar</a>}</>}>
         Pide una cita o resuelve tus dudas antes de venir. Te respondemos en horario de atención.
       </PageHead>
 
-      <div className="container section">
-        <ul className="datos">
-          <li className="dato"><span className="dato__ico"><Icon name="pin" size={20} /></span><div><h2>Dirección</h2><p><Fill value={s?.address} empty="por confirmar" /></p></div></li>
-          <li className="dato"><span className="dato__ico"><Icon name="clock" size={20} /></span><div><h2>Horario</h2><p><Fill value={s?.hours} empty="por confirmar" /></p></div></li>
-          {s?.phone && <li className="dato"><span className="dato__ico"><Icon name="phone" size={20} /></span><div><h2>Teléfono</h2><p><a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`}>{s.phone}</a></p></div></li>}
-          {s?.email && <li className="dato"><span className="dato__ico"><Icon name="chat" size={20} /></span><div><h2>Correo</h2><p><a href={`mailto:${s.email}`}>{s.email}</a></p></div></li>}
-        </ul>
-
-        <div className="contacto">
-          <div className="contacto__form">
-            <InquiryForm />
-          </div>
-          <div className="contacto__lado">
-            <div className="map">{mapa ? <iframe src={mapa} title="Mapa de la óptica" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : null}</div>
-            <figure className="contacto__foto"><img src={FOTOS_OPTICA.monturas.src} alt={FOTOS_OPTICA.monturas.alt} loading="lazy" decoding="async" style={{ objectPosition: FOTOS_OPTICA.monturas.pos }} /><figcaption>Monturas en exhibición</figcaption></figure>
-          </div>
-        </div>
+      <div className="container ini visita">
+        <dl className="datos">
+          <div><dt>Dirección</dt><dd><Fill value={s?.address} empty="por confirmar" /></dd></div>
+          <div><dt>Horario</dt><dd><Fill value={s?.hours} empty="por confirmar" /></dd></div>
+          {s?.phone && <div><dt>Teléfono</dt><dd><a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`}>{s.phone}</a></dd></div>}
+          {s?.email && <div><dt>Correo</dt><dd><a href={`mailto:${s.email}`}>{s.email}</a></dd></div>}
+        </dl>
+        <div className="visita__form"><InquiryForm /></div>
+        {mapa && <div className="map visita__mapa"><iframe src={mapa} title="Mapa de la óptica" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /></div>}
       </div>
     </section>
   );

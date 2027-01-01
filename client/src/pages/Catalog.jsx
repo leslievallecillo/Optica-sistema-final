@@ -8,7 +8,7 @@ import { ErrorNote } from "../components/State.jsx";
 import { GENDERS } from "../lib/format.js";
 import { useNegocio } from "../lib/store.js";
 import Promo from "../components/Promo.jsx";
-import { PromoCard } from "../components/WebCatalog.jsx";
+import { PublicadoCard } from "../components/WebCatalog.jsx";
 
 const SORTS = [
   ["relevancia", "Disponibles primero"],
@@ -117,19 +117,15 @@ export default function Catalog() {
                 <select id="material" value={filters.material} onChange={(e) => update({ material: e.target.value })}><option value="">Todos</option>{facets.data?.materials.map((m) => <option key={m}>{m}</option>)}</select></div>
               <div className="filters__field"><label htmlFor="max">Precio máximo</label>
                 <select id="max" value={filters.max} onChange={(e) => update({ max: e.target.value })}><option value="">Sin límite</option>{[300, 600, 1000, 1500, 2500].map((n) => <option key={n} value={n}>Hasta C$ {n}</option>)}</select></div>
+              <div className="filters__field"><label htmlFor="sort">Ordenar</label>
+                <select id="sort" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
               <button type="button" className="btn filterpanel__done" onClick={() => setPanel(false)}>Ver {products.meta?.total ?? ""} productos</button>
               {active && <button type="button" className="link filterpanel__clear" onClick={() => setParams({}, { replace: true })}>Quitar filtros</button>}
             </form>
           </div>
 
           <div className="catalog__main">
-            <div className="toolbar">
-              <p className="results num" role="status" aria-live="polite">{products.meta ? `${products.meta.total} ${products.meta.total === 1 ? "producto" : "productos"}` : "\u00a0"}</p>
-              <div className="toolbar__sort">
-                <label htmlFor="sort">Ordenar</label>
-                <select id="sort" value={filters.sort} onChange={(e) => update({ sort: e.target.value })}>{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-              </div>
-            </div>
+            <p className="results num" role="status" aria-live="polite">{products.meta ? `${products.meta.total} ${products.meta.total === 1 ? "producto" : "productos"}` : "\u00a0"}</p>
 
             {etiquetas.length > 0 && (
               <ul className="applied" aria-label="Filtros aplicados">
@@ -138,11 +134,11 @@ export default function Catalog() {
             )}
             <h2 className="visually-hidden">Productos</h2>
             {products.loading && !products.data && <GridSkeleton />}
-            {products.error && <ErrorNote error={products.error} />}
+            {products.error && <ErrorNote error={products.error} onRetry={products.reload} />}
             {products.data && products.data.length === 0 && (
               <div className="state"><p>Ningún producto coincide con esa búsqueda.</p><button type="button" className="btn btn--ghost" onClick={limpiar}>Ver todo el catálogo</button></div>
             )}
-            {products.data?.length > 0 && <ul className="grid grid--entra" key={products.data.map((p) => p.slug).join()} aria-busy={products.loading}>{products.data.map((p, i) => <li key={p.slug} style={{ "--n": i % 8 }}><ProductCard product={p} priority={i < 2} /></li>)}</ul>}
+            {products.data?.length > 0 && <ul className="vitrina" key={products.data.map((p) => p.slug).join()} aria-busy={products.loading}>{products.data.map((p, i) => <li key={p.slug}><ProductCard product={p} priority={i < 2} categoria={!filters.category} /></li>)}</ul>}
             {products.meta?.pages > 1 && (
               <nav className="pager" aria-label="Páginas del catálogo">
                 <button type="button" className="btn btn--ghost" disabled={products.meta.page <= 1} onClick={() => update({ page: String(products.meta.page - 1) })}>Anterior</button>
@@ -153,7 +149,7 @@ export default function Catalog() {
             {!active && publicados.length > 0 && (
               <section className="publicados" aria-labelledby="pub-t">
                 <h2 id="pub-t">También en la óptica</h2>
-                <ul className="promos promos--page">{publicados.map((p) => <PromoCard key={p.id} item={p} whatsapp={negocio?.whatsapp} />)}</ul>
+                <ul className="extras">{publicados.map((p) => <PublicadoCard key={p.id} item={p} whatsapp={negocio?.whatsapp} />)}</ul>
               </section>
             )}
           </div>

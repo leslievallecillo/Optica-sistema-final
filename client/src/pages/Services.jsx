@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import PageHead from "../components/PageHead.jsx";
+import CartillaVisual from "../components/CartillaVisual.jsx";
 import { FOTOS_OPTICA } from "../components/Galeria.jsx";
 import { useApi, useTitle } from "../lib/hooks.js";
 import { useNegocio } from "../lib/store.js";
@@ -28,27 +29,23 @@ export default function Services() {
   const { data, error, loading } = useApi("/services");
   return (
     <section className="page page--hero">
-      <PageHead titulo="Servicios" foto={FOTOS_OPTICA.monturas.src} alt={FOTOS_OPTICA.monturas.alt} pos={FOTOS_OPTICA.monturas.pos}
-        acciones={<><Link to="/contacto" className="btn">Agendar examen</Link>{n?.whatsapp && <a className="btn btn--ghost" href={waLink(n.whatsapp, "Hola, quisiera información sobre sus servicios.")} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}</>}>
+      <PageHead titulo="Servicios" color="terracota" medio={<CartillaVisual />}
+        acciones={<><Link to="/contacto" className="btn">Agendar examen</Link>{n?.whatsapp && <a className="btn btn--inv" href={waLink(n.whatsapp, "Hola, quisiera información sobre sus servicios.")} target="_blank" rel="noopener noreferrer">Escribir por WhatsApp</a>}</>}>
         Del examen visual a la entrega de tus lentes, con la misma atención en cada paso.
       </PageHead>
 
-      <div className="container section">
+      <div className="container ini">
         {loading && <Loading />}
         {error && <ErrorNote error={error} />}
         <ul className="srv">
           {data?.map((s, i) => {
             const f = fotoDe(s, i);
             return (
-              <li key={s.slug} className="srv__card">
-                <div className="srv__foto"><img src={f.src} alt={f.alt} loading="lazy" decoding="async" style={{ objectPosition: f.pos }} /></div>
-                <div className="srv__body">
-                  <h2>{s.name}</h2>
-                  <p>{s.details}</p>
-                  <div className="srv__pie">
-                    <Link to="/contacto" className="srv__ir" aria-label={`Agendar: ${s.name}`}>Agendar <span aria-hidden="true">→</span></Link>
-                  </div>
-                </div>
+              <li key={s.slug}>
+                <img src={f.src} alt={f.alt} loading="lazy" decoding="async" width="600" height="700" style={{ objectPosition: f.pos }} />
+                <h2>{s.name}</h2>
+                <p>{s.details || s.summary}</p>
+                <Link to="/contacto" className="link" aria-label={`Agendar: ${s.name}`}>Agendar</Link>
               </li>
             );
           })}
@@ -56,14 +53,10 @@ export default function Services() {
       </div>
 
       <section className="pasos-wrap" aria-labelledby="pasos-t">
-        <div className="container">
-          <h2 id="pasos-t">Cómo es tu visita</h2>
-          <ol className="pasos">
-            {PASOS.map(([t, d], i) => (
-              <li key={t} className="paso"><span className="paso__n num" aria-hidden="true">{i + 1}</span><h3>{t}</h3><p>{d}</p></li>
-            ))}
-          </ol>
-        </div>
+        <h2 id="pasos-t">Cómo es tu visita</h2>
+        <ol className="pasos">
+          {PASOS.map(([t, d], i) => <li key={t}><span className="num" aria-hidden="true">{i + 1}</span><h3>{t}</h3><p>{d}</p></li>)}
+        </ol>
       </section>
     </section>
   );
